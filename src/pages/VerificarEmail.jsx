@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { calcCalorias } from "@/lib/calorias";
+import { criarPerfil, lerPendente } from "@/lib/perfilPendente";
 import Logo from "@/components/Logo";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
 export default function VerificarEmail() {
@@ -14,11 +14,8 @@ export default function VerificarEmail() {
     try {
       const { access_token } = await base44.auth.verifyOtp({ email, otpCode: otp });
       base44.auth.setToken(access_token);
-      if (state?.onboardingData) {
-        const d = state.onboardingData;
-        const metaCal = calcCalorias(d);
-        await base44.entities.UserProfile.create({ nome: d.nome, sexo: d.sexo, idade: Number(d.idade), pais: d.pais, altura: Number(d.altura), peso_atual: Number(d.peso_atual), peso_meta: Number(d.peso_meta), meta_semanal: d.meta_semanal, nivel_atividade: d.nivel_atividade, metas: d.metas, habitos: d.habitos, calorias_meta: metaCal.calorias, proteinas_meta: metaCal.proteinas, carboidratos_meta: metaCal.carboidratos, gorduras_meta: metaCal.gorduras, onboarding_completo: true });
-      }
+      const dados = state?.onboardingData || lerPendente();
+      if (dados) await criarPerfil(dados);
       window.location.href = "/painel";
     } catch (err) { setErro(t("verificar_erro")); }
     finally { setLoading(false); }

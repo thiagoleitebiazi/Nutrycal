@@ -90,6 +90,18 @@ async function handleCallback(req, res) {
 
 export default async function handler(req, res) {
   if (req.method !== "GET") { res.status(405).send("Method not allowed"); return; }
+  // GET ?status=1 → { configurado } para a tela de Integrações saber se mostra o botão.
+  if (req.query.status) {
+    let configurado = !!(process.env.FITBIT_CLIENT_ID && process.env.FITBIT_CLIENT_SECRET);
+    if (configurado) {
+      const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+      const { error } = await supabaseAdmin.from("oauth_state").select("state").limit(0);
+      if (error) configurado = false;
+    }
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.status(200).json({ configurado });
+    return;
+  }
   try {
     if (req.query.code || req.query.error) return handleCallback(req, res);
     return handleStart(req, res);

@@ -6,6 +6,7 @@ import PlusBanner from "@/components/PlusBanner";
 import { useToast } from "@/components/ui/use-toast";
 import moment from "moment";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
+import { formatarNumero } from "@/lib/units";
 import { buscarProdutosPorNome } from "@/lib/openFoodFacts";
 import { buscarAlimentosBrasileiros } from "@/lib/alimentosBrasileiros";
 import { formatoDiaMes } from "@/lib/dateFormats";
@@ -22,7 +23,8 @@ export default function Diario() {
   const [meusAlimentos, setMeusAlimentos] = useState([]);
   const [salvarComoPersonalizado, setSalvarComoPersonalizado] = useState(true);
   const [novoEx, setNovoEx] = useState({ nome: "", tipo: "Cardio", duracao_minutos: "", calorias_queimadas: "" });
-  const [agua, setAgua] = useState(0); const [showJejum, setShowJejum] = useState(true);
+  const [agua, setAgua] = useState(0); const [aguaRegistro, setAguaRegistro] = useState(null); const [aguaNoBanco, setAguaNoBanco] = useState(false); const [showJejum, setShowJejum] = useState(true);
+  const [selecionado, setSelecionado] = useState(null); const [removendo, setRemovendo] = useState(false);
   const [nota, setNota] = useState(null); const [showNotas, setShowNotas] = useState(false); const [notaTexto, setNotaTexto] = useState(""); const [savingNota, setSavingNota] = useState(false);
   const { t, lang } = useTranslation(); const navigate = useNavigate(); const location = useLocation(); const { toast } = useToast();
   const REFEICOES = [
@@ -35,7 +37,7 @@ export default function Diario() {
   useEffect(() => {
     base44.entities.DiarioAlimentar.filter({ data: today }).then(setDiario).catch(() => {});
     base44.entities.RegistroExercicio.filter({ data: today }).then(setExercicios).catch(() => {});
-    setAgua(Number(localStorage.getItem(`agua_${today}`) || 0));
+    carregarAgua();
     base44.entities.UserProfile.filter({}).then(r => r.length > 0 && setProfile(r[0])).catch(() => {});
     base44.entities.NotaDiaria.filter({ data: today }).then(r => { const n = r[0] || null; setNota(n); setNotaTexto(n?.texto || ""); }).catch(() => {});
   }, [today]);
@@ -102,7 +104,31 @@ export default function Diario() {
     await base44.entities.RegistroExercicio.create({ data: today, nome: novoEx.nome, tipo: novoEx.tipo, duracao_minutos: Number(novoEx.duracao_minutos || 0), calorias_queimadas: Number(novoEx.calorias_queimadas) });
     setNovoEx({ nome: "", tipo: "Cardio", duracao_minutos: "", calorias_queimadas: "" }); setShowAddEx(false); loadExercicios(); toast({ title: t("exercicio_adicionado") });
   };
-  const handleAddAgua = () => { const novo = agua + 1; setAgua(novo); localStorage.setItem(`agua_${today}`, novo); toast({ title: t("agua_adicionada") }); };
+  const handleRemover = async () => {
+    if (!selecionado) return; setRemovendo(true);
+    try {
+      if (selecionado.tipo === "alimento") { await base44.entities.DiarioAlimentar.delete(selecionado.item.id); loadDiario(); }
+      else { await base44.entities.RegistroExercicio.delete(selecionado.item.id); loadExercicios(); }
+      toast({ title: t("registro_removido") }); setSelecionado(null);
+    } catch { toast({ title: t("erro_remover") }); } finally { setRemovendo(false); }
+  };
+  // Água: vai para a tabela registro_agua. Se ela ainda não existir no banco
+  // (migration_agua.sql não rodada), cai para o armazenamento do aparelho.
+  const carregarAgua = async () => {
+    try { const r = await base44.entities.RegistroAgua.filter({ data: today }); setAguaRegistro(r[0] || null); setAgua(r[0]?.copos || 0); setAguaNoBanco(true); }
+    catch { setAguaNoBanco(false); setAgua(Number(localStorage.getItem(`agua_${today}`) || 0)); }
+  };
+  const alterarAgua = async (delta) => {
+    const novo = Math.max(0, agua + delta); setAgua(novo);
+    if (aguaNoBanco) {
+      try {
+        if (aguaRegistro) await base44.entities.RegistroAgua.update(aguaRegistro.id, { copos: novo });
+        else setAguaRegistro(await base44.entities.RegistroAgua.create({ data: today, copos: novo }));
+      } catch { toast({ title: t("erro_salvar") }); carregarAgua(); return; }
+    } else localStorage.setItem(`agua_${today}`, novo);
+    if (delta > 0) toast({ title: t("agua_adicionada") });
+  };
+  const handleAddAgua = () => alterarAgua(1);
   const handleSalvarNota = async () => {
     setSavingNota(true);
     try {
@@ -118,11 +144,11 @@ export default function Diario() {
       <div className="px-4 pt-5 pb-2"><h1 className="text-xl font-bold text-zinc-50">{t("diario_title")}</h1></div>
       <div className="flex items-center justify-between mx-4 my-2 px-2 py-1.5 rounded-full bg-zinc-900"><button onClick={() => setDate(d => moment(d).subtract(1,"day"))} className="w-8 h-8 rounded-full text-zinc-300 text-xl">&lsaquo;</button><span className="font-semibold text-sm text-zinc-50 capitalize">{date.isSame(moment(),"day") ? t("hoje") : date.format(formatoDiaMes(lang))}</span><button onClick={() => setDate(d => moment(d).add(1,"day"))} className="w-8 h-8 rounded-full text-zinc-300 text-xl">&rsaquo;</button></div>
       {profile && !profile.premium && <div className="mx-4 mt-1"><PlusBanner /></div>}
-      <div className="mx-4 my-3 rounded-2xl bg-zinc-900 p-4"><div className="flex items-center justify-between mb-2"><span className="text-xs font-bold uppercase tracking-wide text-emerald-400">{t("calorias_restantes")}</span><span className={`text-lg font-extrabold ${restantes < 0 ? "text-red-400" : "text-zinc-50"}`}>{restantes.toLocaleString()} kcal</span></div><div className="h-2 rounded-full bg-zinc-800 overflow-hidden mb-3"><div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500" style={{ width: `${Math.min(100, Math.round((totalCal / ((metaCal + exCal) || 1)) * 100))}%` }}/></div><div className="grid grid-cols-3 text-center text-xs">{[["meta_dia", metaCal], ["consumido", totalCal], ["queimado", exCal]].map(([k, v]) => <div key={k}><div className="font-semibold text-zinc-100 text-sm">{v.toLocaleString()}</div><div className="text-zinc-500">{t(k)}</div></div>)}</div></div>
+      <div className="mx-4 my-3 rounded-2xl bg-zinc-900 p-4"><div className="flex items-center justify-between mb-2"><span className="text-xs font-bold uppercase tracking-wide text-emerald-400">{t("calorias_restantes")}</span><span className={`text-lg font-extrabold ${restantes < 0 ? "text-red-400" : "text-zinc-50"}`}>{formatarNumero(restantes, lang, 0)} kcal</span></div><div className="h-2 rounded-full bg-zinc-800 overflow-hidden mb-3"><div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500" style={{ width: `${Math.min(100, Math.round((totalCal / ((metaCal + exCal) || 1)) * 100))}%` }}/></div><div className="grid grid-cols-3 text-center text-xs">{[["meta_dia", metaCal], ["consumido", totalCal], ["queimado", exCal]].map(([k, v]) => <div key={k}><div className="font-semibold text-zinc-100 text-sm">{formatarNumero(v, lang, 0)}</div><div className="text-zinc-500">{t(k)}</div></div>)}</div></div>
       {showJejum && (<div className="mx-4 mb-4 bg-emerald-500/10 rounded-xl p-4 relative"><button onClick={() => setShowJejum(false)} className="absolute top-3 right-3 text-zinc-500"><X size={16}/></button><div className="text-emerald-800 text-xs font-bold bg-emerald-500/25 px-2 py-0.5 rounded inline-block mb-1">{t("novo_badge")}</div><div className="font-bold text-zinc-50 mb-1">{t("jejum_controle_titulo")}</div><p className="text-sm text-zinc-400 mb-2">{t("jejum_acompanhe_desc")}</p><Link to="/jejum" className="inline-block bg-emerald-600 text-white text-sm font-medium px-4 py-2 rounded-full">{t("jejum_comecar_agora")}</Link></div>)}
-      {REFEICOES.map(refeicao => { const items = byRefeicao(refeicao.value); const cal = items.reduce((s,r)=>s+(r.calorias||0),0); return (<div key={refeicao.key} className="mx-4 mb-4"><div className="flex items-center justify-between mb-1"><span className="font-bold text-zinc-50">{t(refeicao.key)}</span><span className="font-bold text-zinc-50">{cal}</span></div>{items.map(item => <div key={item.id} className="text-sm text-zinc-400 py-1 flex justify-between"><span>{item.alimento}</span><span>{item.calorias} cal</span></div>)}<button onClick={() => setShowAdd(refeicao)} className="text-emerald-600 text-sm font-semibold mt-1">{t("adicionar_alimento")}</button></div>); })}
-      <div className="mx-4 mb-4"><div className="flex items-center justify-between mb-1"><span className="font-bold text-zinc-50">{t("exercicio")}</span><span className="font-bold text-zinc-50">{exCal}</span></div>{exercicios.map(ex => <div key={ex.id} className="text-sm text-zinc-400 py-1 flex justify-between"><span>{ex.nome} <span className="text-zinc-500 text-xs">{ex.tipo}</span></span><span>{ex.calorias_queimadas} cal</span></div>)}<button onClick={() => setShowAddEx(true)} className="text-emerald-600 text-sm font-semibold">{t("adicionar_exercicio")}</button></div>
-      <div className="mx-4 mb-4"><div className="font-bold text-zinc-50 mb-1">{t("add_agua")}</div><div className="flex items-center justify-between text-sm text-zinc-400"><span>{t("add_agua")}</span><span>{agua > 0 ? `${agua} ${t("copos")}` : "-"}</span></div><button onClick={handleAddAgua} className="text-emerald-600 text-sm font-semibold mt-1">{t("adicionar_agua")}</button></div>
+      {REFEICOES.map(refeicao => { const items = byRefeicao(refeicao.value); const cal = items.reduce((s,r)=>s+(r.calorias||0),0); return (<div key={refeicao.key} className="mx-4 mb-4"><div className="flex items-center justify-between mb-1"><span className="font-bold text-zinc-50">{t(refeicao.key)}</span><span className="font-bold text-zinc-50">{cal}</span></div>{items.map(item => <button key={item.id} onClick={() => setSelecionado({ tipo: "alimento", item })} className="w-full text-left text-sm text-zinc-400 py-1.5 flex justify-between gap-3 active:text-zinc-200"><span className="min-w-0">{item.alimento}</span><span className="flex-shrink-0">{item.calorias} cal</span></button>)}<button onClick={() => setShowAdd(refeicao)} className="text-emerald-600 text-sm font-semibold mt-1">{t("adicionar_alimento")}</button></div>); })}
+      <div className="mx-4 mb-4"><div className="flex items-center justify-between mb-1"><span className="font-bold text-zinc-50">{t("exercicio")}</span><span className="font-bold text-zinc-50">{exCal}</span></div>{exercicios.map(ex => <button key={ex.id} onClick={() => setSelecionado({ tipo: "exercicio", item: ex })} className="w-full text-left text-sm text-zinc-400 py-1.5 flex justify-between gap-3 active:text-zinc-200"><span className="min-w-0">{ex.nome} <span className="text-zinc-500 text-xs">{ex.tipo}</span></span><span className="flex-shrink-0">{ex.calorias_queimadas} cal</span></button>)}<button onClick={() => setShowAddEx(true)} className="text-emerald-600 text-sm font-semibold">{t("adicionar_exercicio")}</button></div>
+      <div className="mx-4 mb-4"><div className="flex items-center justify-between mb-1"><span className="font-bold text-zinc-50">{t("add_agua")}</span><span className="text-sm text-zinc-400">{agua} {t("copos")}</span></div><div className="flex items-center gap-2"><button onClick={handleAddAgua} className="text-emerald-500 text-sm font-semibold">{t("adicionar_agua")}</button>{agua > 0 && <button onClick={() => alterarAgua(-1)} className="text-zinc-500 text-sm font-semibold ml-3">− 1</button>}</div></div>
       <div className="mx-4 flex gap-3 mb-2"><button onClick={() => navigate("/nutricao")} className="flex-1 border border-zinc-700 rounded-full py-2 text-sm flex items-center justify-center gap-2 text-zinc-400">{t("nutricao")}</button><button onClick={() => setShowNotas(true)} className="flex-1 border border-zinc-700 rounded-full py-2 text-sm flex items-center justify-center gap-2 text-zinc-400">{t("notas")}{nota?.texto && <span className="w-1.5 h-1.5 bg-emerald-600 rounded-full"/>}</button></div>
       {showAdd && (<div className="fixed inset-0 bg-black/50 z-50 flex items-end" onClick={fecharModalAdd}><div className="w-full max-w-sm mx-auto bg-zinc-900 rounded-t-3xl p-6 max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         {alimentoBase ? (
@@ -163,6 +189,18 @@ export default function Diario() {
       </div></div>)}
       {showAddEx && (<div className="fixed inset-0 bg-black/50 z-50 flex items-end" onClick={() => setShowAddEx(false)}><div className="w-full max-w-sm mx-auto bg-zinc-900 rounded-t-3xl p-6" onClick={e => e.stopPropagation()}><h3 className="font-bold text-lg mb-4">{t("adicionar_exercicio")}</h3><div className="space-y-3"><input placeholder={t("nome_exercicio")} value={novoEx.nome} onChange={e => setNovoEx(p=>({...p,nome:e.target.value}))} className="bg-zinc-900 text-zinc-50 placeholder:text-zinc-500 w-full border border-zinc-700 rounded-lg px-4 py-3"/><select value={novoEx.tipo} onChange={e => setNovoEx(p=>({...p,tipo:e.target.value}))} className="bg-zinc-900 text-zinc-50 placeholder:text-zinc-500 w-full border border-zinc-700 rounded-lg px-4 py-3"><option value="Cardio">{t("tipo_cardio")}</option><option value="Fortalecimento">{t("tipo_fortalecimento")}</option></select><div className="grid grid-cols-2 gap-3"><input placeholder={t("duracao_min")} type="number" value={novoEx.duracao_minutos} onChange={e => setNovoEx(p=>({...p,duracao_minutos:e.target.value}))} className="bg-zinc-900 text-zinc-50 placeholder:text-zinc-500 border border-zinc-700 rounded-lg px-4 py-3"/><input placeholder={t("calorias_queimadas")} type="number" value={novoEx.calorias_queimadas} onChange={e => setNovoEx(p=>({...p,calorias_queimadas:e.target.value}))} className="bg-zinc-900 text-zinc-50 placeholder:text-zinc-500 border border-zinc-700 rounded-lg px-4 py-3"/></div><button onClick={handleAddEx} className="w-full bg-emerald-600 text-white font-bold py-3 rounded-full">{t("adicionar")}</button></div></div></div>)}
       {showNotas && (<div className="fixed inset-0 bg-black/50 z-50 flex items-end" onClick={() => setShowNotas(false)}><div className="w-full max-w-sm mx-auto bg-zinc-900 rounded-t-3xl p-6" onClick={e => e.stopPropagation()}><h3 className="font-bold text-lg mb-1">{t("notas")}</h3><p className="text-xs text-zinc-500 mb-3">{date.isSame(moment(),"day") ? t("hoje") : date.format(formatoDiaMes(lang))}</p><textarea value={notaTexto} onChange={e => setNotaTexto(e.target.value)} rows={4} placeholder={t("diario_como_foi_dia")} className="bg-zinc-900 text-zinc-50 placeholder:text-zinc-500 w-full border border-zinc-700 rounded-lg px-4 py-3 resize-none"/><button onClick={handleSalvarNota} disabled={savingNota} className="w-full bg-emerald-600 text-white font-bold py-3 rounded-full mt-3 disabled:opacity-60">{savingNota ? t("salvando") : t("salvar")}</button></div></div>)}
+      {selecionado && (<div className="fixed inset-0 bg-black/50 z-50 flex items-end" onClick={() => setSelecionado(null)}><div className="w-full max-w-sm mx-auto bg-zinc-900 rounded-t-3xl p-6" onClick={e => e.stopPropagation()}>
+        {selecionado.tipo === "alimento" ? (<>
+          <h3 className="font-bold text-lg text-zinc-50 mb-1">{selecionado.item.alimento}</h3>
+          <p className="text-xs text-zinc-500 mb-4">{t(REFEICOES.find(r => r.value === selecionado.item.refeicao)?.key || "lanches")}</p>
+          <div className="grid grid-cols-4 gap-2 text-center mb-5">{[["calorias", selecionado.item.calorias, ""], ["proteinas", selecionado.item.proteinas, "g"], ["carboidratos", selecionado.item.carboidratos, "g"], ["gorduras", selecionado.item.gorduras, "g"]].map(([k, v, u]) => <div key={k} className="bg-zinc-950 rounded-xl py-2"><div className="font-bold text-zinc-50 text-sm">{Math.round(v || 0)}{u}</div><div className="text-[10px] text-zinc-500">{t(k)}</div></div>)}</div>
+        </>) : (<>
+          <h3 className="font-bold text-lg text-zinc-50 mb-1">{selecionado.item.nome}</h3>
+          <p className="text-sm text-zinc-400 mb-5">{selecionado.item.duracao_minutos || 0} min · {selecionado.item.calorias_queimadas} cal</p>
+        </>)}
+        <button onClick={handleRemover} disabled={removendo} className="w-full border-2 border-red-500 text-red-400 font-bold py-3 rounded-full disabled:opacity-60">{removendo ? t("removendo") : t("remover_registro")}</button>
+        <button onClick={() => setSelecionado(null)} className="w-full text-zinc-400 font-medium py-3 mt-1 text-sm">{t("cancelar")}</button>
+      </div></div>)}
     </div>
   );
 }

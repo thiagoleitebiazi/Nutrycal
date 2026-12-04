@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
 import { LineChart, Line, XAxis, YAxis, ResponsiveContainer } from "recharts";
@@ -22,6 +22,7 @@ export default function Glicose() {
   const carregar = () => base44.entities.RegistroGlicose.filter({}, "-data", 90).then(r => setRegistros(r.sort((a,b) => a.data > b.data ? 1 : -1))).catch(() => {});
   useEffect(() => { carregar(); }, []);
   const handleAdd = async () => { if (!valor) return; await base44.entities.RegistroGlicose.create({ data: moment().format("YYYY-MM-DD"), valor: Number(valor), periodo }); setValor(""); setShowAdd(false); carregar(); };
+  const remover = async (id) => { if (!window.confirm(t("confirmar_remover"))) return; try { await base44.entities.RegistroGlicose.delete(id); carregar(); } catch {} };
   const chartData = registros.slice(-14).map(r => ({ data: moment(r.data).format("DD/MM"), valor: r.valor }));
   const periodoLabel = valor => t(PERIODOS.find(p => p.value === valor)?.key || "periodo_jejum");
   return (
@@ -31,7 +32,7 @@ export default function Glicose() {
         {chartData.length > 0 ? (<ResponsiveContainer width="100%" height={160}><LineChart data={chartData}><XAxis dataKey="data" tick={{ fontSize: 10 }} axisLine={false} tickLine={false}/><YAxis domain={['auto','auto']} tick={{ fontSize: 10 }} axisLine={false} tickLine={false}/><Line type="monotone" dataKey="valor" stroke="#059669" strokeWidth={2} dot={{ fill: "#059669", r: 4 }}/></LineChart></ResponsiveContainer>) : <div className="h-32 flex items-center justify-center text-zinc-500 text-sm">{t("sem_registros_ainda")}</div>}
         <h2 className="font-bold text-zinc-50 mt-4 mb-2">{t("registros")}</h2>
         {registros.length === 0 ? <p className="text-sm text-zinc-500 text-center py-4">{t("glicose_nenhum")}</p> : (
-          <div className="space-y-1">{[...registros].reverse().map(r => (<div key={r.id} className="flex items-center justify-between py-3 border-b border-zinc-800 text-sm"><span className="text-zinc-400">{moment(r.data).format("DD/MM")} · {periodoLabel(r.periodo)}</span><span className="font-medium text-zinc-50">{r.valor} mg/dL</span></div>))}</div>
+          <div className="space-y-1">{[...registros].reverse().map(r => (<div key={r.id} className="flex items-center justify-between py-3 border-b border-zinc-800 text-sm"><span className="text-zinc-400">{moment(r.data).format("DD/MM")} · {periodoLabel(r.periodo)}</span><span className="flex items-center"><span className="font-medium text-zinc-50">{r.valor} mg/dL</span><button onClick={() => remover(r.id)} className="ml-3 text-zinc-600 hover:text-red-400" aria-label={t("remover_registro")}><Trash2 size={16}/></button></span></div>))}</div>
         )}
         <p className="text-xs text-zinc-500 mt-4">{t("glicose_disclaimer")}</p>
       </div>

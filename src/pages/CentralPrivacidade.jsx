@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useToast } from "@/components/ui/use-toast";
@@ -25,6 +25,7 @@ export default function CentralPrivacidade() {
       <div className="flex-1 px-4 py-4 space-y-4 text-sm text-zinc-300">
         <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><h2 className="font-bold text-zinc-50 mb-1">{t("privacidade_guardamos_titulo")}</h2><p className="text-zinc-400">{t("privacidade_guardamos_texto")}</p></div>
         <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><h2 className="font-bold text-zinc-50 mb-1">{t("privacidade_pagamentos_titulo")}</h2><p className="text-zinc-400">{t("privacidade_pagamentos_texto")}</p></div>
+        <div className="grid grid-cols-2 gap-2"><Link to="/privacidade" className="bg-zinc-900 rounded-xl p-3 text-center text-sm font-medium text-emerald-400">{t("privacidade_label")}</Link><Link to="/termos" className="bg-zinc-900 rounded-xl p-3 text-center text-sm font-medium text-emerald-400">{t("termos_label")}</Link></div>
         <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><h2 className="font-bold text-zinc-50 mb-1">{t("privacidade_excluir_titulo")}</h2><p className="text-zinc-400 mb-2">{t("privacidade_excluir_texto")}</p><p className="text-zinc-500 text-xs mb-3">{t("privacidade_assinatura_loja")}</p>
           {!confirmando ? (
             <button onClick={() => setConfirmando(true)} className="w-full border-2 border-red-500 text-red-500 font-bold py-3 rounded-full">{t("privacidade_excluir_botao")}</button>

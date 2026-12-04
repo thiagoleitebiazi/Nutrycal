@@ -1,17 +1,20 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, Navigate } from "react-router-dom";
+import { useAuth } from "@/lib/AuthContext";
 import { base44 } from "@/api/base44Client";
 import Logo from "@/components/Logo";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
 export default function Entrar() {
   const [email, setEmail] = useState(""); const [senha, setSenha] = useState(""); const [erro, setErro] = useState(""); const [loading, setLoading] = useState(false); const navigate = useNavigate();
   const { t } = useTranslation();
+  const { isAuthenticated } = useAuth();
   const handleLogin = async (e) => {
     e.preventDefault(); setLoading(true); setErro("");
     try { await base44.auth.loginViaEmailPassword(email, senha); window.location.href = "/painel"; }
     catch (err) { setErro(t("entrar_erro_credenciais")); }
     finally { setLoading(false); }
   };
+  if (isAuthenticated) return <Navigate to="/painel" replace />;
   return (
     <div className="min-h-screen bg-zinc-900 flex flex-col items-center px-6 py-8 max-w-sm mx-auto">
       <Link to="/" className="self-start text-emerald-600 mb-6">{t("voltar")}</Link>

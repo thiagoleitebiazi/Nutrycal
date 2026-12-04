@@ -2,6 +2,7 @@ import { Link, useLocation, Outlet } from "react-router-dom";
 import { House, UtensilsCrossed, TrendingUp, UserRound, Plus } from "lucide-react";
 import { useState } from "react";
 import AddModal from "./AddModal";
+import GarantirPerfil from "./GarantirPerfil";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
 
 const tabKeys = [
@@ -19,7 +20,7 @@ export default function AppLayout() {
   const { t } = useTranslation();
   return (
     <div className="min-h-screen bg-zinc-950 flex flex-col max-w-sm mx-auto relative">
-      <div className="flex-1 pb-24"><Outlet /></div>
+      <div className="flex-1 pb-24"><GarantirPerfil><Outlet /></GarantirPerfil></div>
 
       <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-sm bg-zinc-950/95 backdrop-blur border-t border-zinc-800/70 flex items-center gap-1 pl-2 pr-3 py-2 z-40">
         {tabKeys.map(tab => {

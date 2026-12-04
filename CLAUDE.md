@@ -52,6 +52,16 @@ Em 2026-12-04, no ambiente Development da Vercel só existiam as do Supabase e d
 - Toda chamada a `/api` deve passar por `apiUrl()` (`src/lib/api.js`); links que saem do app usam `webUrl()`.
 - As funções de `api/` chamadas pelo app aplicam `aplicarCors` (`api/_lib/cors.js`), que libera `capacitor://localhost` e `https://localhost`.
 
+## Banco: migrations pendentes em produção (conferido em 2026-12-04)
+- `migration_seguranca_premium.sql`: trava do campo premium (não dá para conferir com a chave pública).
+- `migration_conexoes_saude.sql`: as tabelas `conexoes_saude` e `oauth_state` não existem em produção; sem elas o Fitbit fica "Em breve".
+- `migration_agua.sql`: a tabela `registro_agua` não existe; até rodar, a água fica no aparelho (fallback em `Diario.jsx`).
+- Auth em produção: `mailer_autoconfirm = true` (cadastro entra direto, sem confirmar e-mail).
+
+## Testes de interface
+Não há suíte no repositório. As verificações foram feitas com Playwright contra `vite` local e um Supabase simulado em memória (nada toca produção).
+
 ## Observações
+- Google Fit foi removido: o Google desligou a API do Google Fit. A única integração de saúde é o Fitbit.
 - As pastas nativas `android/` e `ios/` não estão no repositório (estavam no `.vercelignore` e o código foi recuperado de um deploy da Vercel).
 - O bundle principal tem cerca de 1,3 MB; vale dividir com `lazy()` como já foi feito em `FotoAlimento` e `EscanearCodigo`.

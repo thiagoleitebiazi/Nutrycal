@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { webUrl } from '@/lib/api';
-const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
+export const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
 
 function createEntityWrapper(tableName) {
   return {
@@ -69,6 +69,7 @@ export const base44 = {
     AlimentoPersonalizado: createEntityWrapper('alimentos_personalizados'),
     PushSubscription: createEntityWrapper('push_subscriptions'),
     ConexaoSaude: createEntityWrapper('conexoes_saude'),
+    RegistroAgua: createEntityWrapper('registro_agua'),
   },
   users: { inviteUser: async (email, role) => console.log('Invite:', email, role) },
   analytics: { track: (event) => console.log('Analytics:', event) },

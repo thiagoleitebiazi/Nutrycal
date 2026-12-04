@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { calcCalorias } from "@/lib/calorias";
+import { salvarPendente, criarPerfil } from "@/lib/perfilPendente";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
-import { usaImperial, lbParaKg, ftInParaCm } from "@/lib/units";
+import { usaImperial, lbParaKg, ftInParaCm, formatarNumero } from "@/lib/units";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, TrendingDown, Equal, Dumbbell, Salad } from "lucide-react";
 
@@ -34,7 +35,6 @@ const RITMOS = [
   { value: "Ganhar 0,5 kg por semana", key: "meta_sem_ganhar05" },
 ];
 const RITMO_PADRAO = { "Perder peso": "Perder 0,25 kg por semana", "Manter o peso": "Manter o peso", "Ganhar massa muscular": "Ganhar 0,25 kg por semana", "Modificar minha dieta": "Manter o peso" };
-const TOTAL_STEPS = 5;
 
 const campo = erro => `bg-zinc-950 text-zinc-50 placeholder:text-zinc-500 w-full border rounded-xl px-4 py-3 ${erro ? "border-red-500" : "border-zinc-800 focus:border-emerald-500"} outline-none`;
 const opcao = ativo => `w-full flex items-center gap-3 p-4 rounded-2xl border text-left transition-colors ${ativo ? "border-emerald-500 bg-emerald-500/10" : "border-zinc-800 bg-zinc-950"}`;
@@ -42,6 +42,10 @@ const opcao = ativo => `w-full flex items-center gap-3 p-4 rounded-2xl border te
 export default function Onboarding() {
   const navigate = useNavigate();
   const { t, lang } = useTranslation();
+  // ?completar=1: a pessoa já está logada mas não tem perfil; pula o passo da conta.
+  const [searchParams] = useSearchParams();
+  const completar = searchParams.get("completar") === "1";
+  const TOTAL_STEPS = completar ? 4 : 5;
   const imperial = usaImperial(lang);
   const [step, setStep] = useState(0);
   const [erros, setErros] = useState({});
@@ -74,19 +78,23 @@ export default function Onboarding() {
     setLoading(true);
     const d = perfilDados();
     try {
+      if (completar) {
+        await criarPerfil(d);
+        window.location.href = "/painel";
+        return;
+      }
+      salvarPendente(d);
       const result = await base44.auth.register({ email: d.email, password: d.senha });
       if (result?.session) {
-        const metaCal = calcCalorias(d);
-        await base44.entities.UserProfile.create({ nome: d.nome, sexo: d.sexo, idade: Number(d.idade), pais: d.pais, altura: Number(d.altura), peso_atual: Number(d.peso_atual), peso_meta: Number(d.peso_meta), meta_semanal: d.meta_semanal, nivel_atividade: d.nivel_atividade, metas: d.metas, habitos: d.habitos, calorias_meta: metaCal.calorias, proteinas_meta: metaCal.proteinas, carboidratos_meta: metaCal.carboidratos, gorduras_meta: metaCal.gorduras, onboarding_completo: true });
+        await criarPerfil(d);
         window.location.href = "/painel";
       } else {
         navigate("/verificar-email", { state: { email: d.email, onboardingData: d } });
       }
     }
-    catch (err) { setErros({ email: err.message || "Erro ao criar conta." }); }
+    catch (err) { setErros(completar ? { geral: err.message } : { email: err.message || "Erro ao criar conta." }); }
     finally { setLoading(false); }
-  };
-  const prev = () => { if (step > 0) setStep(s => s - 1); else navigate("/"); };
+  };  const prev = () => { if (step > 0) setStep(s => s - 1); else navigate("/"); };
 
   const unidadePeso = imperial ? "lb" : "kg";
   const renderStep = () => {
@@ -162,7 +170,8 @@ export default function Onboarding() {
           ))}</div>
           <div className="mt-6 rounded-2xl p-4 text-white" style={{ background: "linear-gradient(135deg, #10b981 0%, #06b6d4 100%)" }}>
             <p className="text-xs font-bold uppercase tracking-wide text-white/80">{t("ob_previa_meta")}</p>
-            <p className="text-3xl font-extrabold">{previa.calorias.toLocaleString()} <span className="text-base font-semibold">{t("ob_previa_kcal")}</span></p>
+            <p className="text-3xl font-extrabold">{formatarNumero(previa.calorias, lang, 0)} <span className="text-base font-semibold">{t("ob_previa_kcal")}</span></p>
+            {erros.geral && <p className="text-xs text-red-200 mt-1">{erros.geral}</p>}
             <p className="text-xs text-white/80 mt-1">P {previa.proteinas} g · C {previa.carboidratos} g · G {previa.gorduras} g · {t("ob_previa_nota")}</p>
           </div>
         </div>
@@ -178,7 +187,7 @@ export default function Onboarding() {
           <p className={`text-xs mb-4 ${erros.senha ? "text-red-500" : "text-zinc-500"}`}>{t("ob_min_caracteres")}</p>
           <button onClick={() => set("termos", !data.termos)} className="flex items-start gap-3 text-left">
             <span className={`w-5 h-5 rounded-md border-2 flex-shrink-0 flex items-center justify-center mt-0.5 ${data.termos ? "bg-emerald-600 border-emerald-600" : "border-zinc-600"}`}>{data.termos && <span className="text-white text-xs">✓</span>}</span>
-            <span className="text-sm text-zinc-400">{t("ob_termos_concordo")} <span className="text-emerald-400">{t("termos_label")}</span> {t("ob_termos_e")} <span className="text-emerald-400">{t("privacidade_label")}</span></span>
+            <span className="text-sm text-zinc-400">{t("ob_termos_concordo")} <a href="/termos" target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className="text-emerald-400 underline">{t("termos_label")}</a> {t("ob_termos_e")} <a href="/privacidade" target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className="text-emerald-400 underline">{t("privacidade_label")}</a></span>
           </button>
           {erros.termos && <p className="text-red-500 text-sm mt-1">{erros.termos}</p>}
         </div>
@@ -198,7 +207,7 @@ export default function Onboarding() {
       </AnimatePresence>
       <div className="px-6 py-4 flex gap-3 border-t border-zinc-800">
         <button onClick={prev} className="w-12 h-12 rounded-2xl bg-zinc-800 flex items-center justify-center text-zinc-300"><ChevronLeft size={20} /></button>
-        <button onClick={next} disabled={loading} className="flex-1 text-white font-bold py-3 rounded-2xl disabled:opacity-60" style={{ background: "linear-gradient(135deg, #10b981 0%, #06b6d4 100%)" }}>{loading ? t("ob_aguarde") : step === TOTAL_STEPS - 1 ? t("ob_criar_conta") : t("ob_proximo")}</button>
+        <button onClick={next} disabled={loading} className="flex-1 text-white font-bold py-3 rounded-2xl disabled:opacity-60" style={{ background: "linear-gradient(135deg, #10b981 0%, #06b6d4 100%)" }}>{loading ? t("ob_aguarde") : step === TOTAL_STEPS - 1 ? (completar ? t("ob_concluir") : t("ob_criar_conta")) : t("ob_proximo")}</button>
       </div>
     </div>
   );

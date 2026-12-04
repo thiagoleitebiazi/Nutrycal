@@ -38,6 +38,8 @@ import MeusAlimentos from './pages/MeusAlimentos';
 import CriarReceita from './pages/CriarReceita';
 import Amigos from './pages/Amigos';
 import AplicativosAparelhos from './pages/AplicativosAparelhos';
+import Termos from './pages/Termos';
+import Privacidade from './pages/Privacidade';
 const FotoAlimento = lazy(() => import('./pages/FotoAlimento'));
 const EscanearCodigo = lazy(() => import('./pages/EscanearCodigo'));
 
@@ -68,6 +70,8 @@ const AuthenticatedApp = () => {
       <Route path="/verificar-email" element={<VerificarEmail />} />
       <Route path="/esqueci-senha" element={<EsqueciSenha />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/termos" element={<Termos />} />
+      <Route path="/privacidade" element={<Privacidade />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/" replace />} />}>
         <Route element={<AppLayout />}>
           <Route path="/painel" element={<Painel />} />

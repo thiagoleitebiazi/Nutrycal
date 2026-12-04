@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
+import { useAuth } from "@/lib/AuthContext";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
 import Logo from "@/components/Logo";
@@ -35,6 +36,8 @@ export default function Welcome() {
   ];
   useEffect(() => { const timer = setInterval(() => setCurrent(c => (c+1)%slides.length), 4000); return () => clearInterval(timer); }, [slides.length]);
   const slide = slides[current];
+  const { isAuthenticated } = useAuth();
+  if (isAuthenticated) return <Navigate to="/painel" replace />;
   return (
     <div className="min-h-screen bg-zinc-900 flex flex-col items-center px-6 py-8 max-w-sm mx-auto">
       <div className="text-center mb-6 flex flex-col items-center">

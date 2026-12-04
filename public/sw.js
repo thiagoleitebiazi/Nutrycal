@@ -4,8 +4,8 @@ self.addEventListener("push", (event) => {
   const title = data.title || "NutryCal";
   const options = {
     body: data.body || "",
-    icon: "/favicon.svg",
-    badge: "/favicon.svg",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
     data: { url: data.url || "/painel" },
   };
   event.waitUntil(self.registration.showNotification(title, options));

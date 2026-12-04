@@ -113,6 +113,8 @@ async function buscarPesoFitbit(accessToken) {
 
 async function jobHealthSync(supabaseAdmin) {
   const { data: conexoes, error } = await supabaseAdmin.from("conexoes_saude").select("*");
+  // Integração ainda não instalada no banco (migration_conexoes_saude.sql não rodada): nada a fazer.
+  if (error && (error.code === "PGRST205" || error.code === "42P01")) return { sincronizados: 0, motivo: "integração não instalada" };
   if (error) throw error;
 
   let sincronizados = 0, removidos = 0, erros = 0;

@@ -8,7 +8,8 @@ const ToastViewport = React.forwardRef(({ ...props }, ref) => <div ref={ref} cla
 ToastViewport.displayName = "ToastViewport";
 const toastVariants = cva("group pointer-events-auto relative flex w-full items-center justify-between space-x-4 overflow-hidden rounded-md border p-6 pr-8 shadow-lg",
   { variants: { variant: { default: "border bg-background text-foreground", destructive: "border-destructive bg-destructive text-destructive-foreground" } }, defaultVariants: { variant: "default" } });
-const Toast = React.forwardRef(({ className, variant, ...props }, ref) => <div ref={ref} className={cn(toastVariants({ variant }), className)} {...props} />);
+// open/onOpenChange vêm do hook de toast e não são atributos de HTML: não repassar ao <div>.
+const Toast = React.forwardRef(({ className, variant, open, onOpenChange, ...props }, ref) => <div ref={ref} className={cn(toastVariants({ variant }), className)} {...props} />);
 Toast.displayName = "Toast";
 const ToastClose = React.forwardRef(({ className, ...props }, ref) => <button ref={ref} className={cn("absolute right-2 top-2 rounded-md p-1 text-foreground/50 opacity-0 group-hover:opacity-100", className)} {...props}><X className="h-4 w-4" /></button>);
 ToastClose.displayName = "ToastClose";

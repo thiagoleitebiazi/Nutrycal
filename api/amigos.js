@@ -99,7 +99,8 @@ export default async function handler(req, res) {
         .from("amizades").select("*").eq("status", "aceito")
         .or(`solicitante_id.eq.${user.id},destinatario_id.eq.${user.id}`);
       if (amizadesError) throw amizadesError;
-      const friendIds = (amizades || []).map(a => (a.solicitante_id === user.id ? a.destinatario_id : a.solicitante_id));
+      const amizadePorAmigo = Object.fromEntries((amizades || []).map(a => [a.solicitante_id === user.id ? a.destinatario_id : a.solicitante_id, a.id]));
+      const friendIds = Object.keys(amizadePorAmigo);
       if (friendIds.length === 0) { res.status(200).json({ amigos: [] }); return; }
       const { data: perfis } = await supabaseAdmin.from("user_profiles").select("user_id, nome").in("user_id", friendIds);
       const nomeById = Object.fromEntries((perfis || []).map(p => [p.user_id, p.nome]));
@@ -116,7 +117,7 @@ export default async function handler(req, res) {
       const hojeStr = new Date().toISOString().slice(0, 10);
       const amigos = friendIds.map(id => {
         const datas = datasPorUsuario[id] || new Set();
-        return { userId: id, nome: nomeById[id] || "Usuário", registrouHoje: datas.has(hojeStr), streak: calcularStreak(datas) };
+        return { userId: id, amizadeId: amizadePorAmigo[id], nome: nomeById[id] || "Usuário", registrouHoje: datas.has(hojeStr), streak: calcularStreak(datas) };
       });
       res.status(200).json({ amigos });
       return;

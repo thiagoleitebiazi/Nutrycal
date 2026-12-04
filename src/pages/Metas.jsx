@@ -29,6 +29,9 @@ export default function Metas() {
     setForm({ calorias_meta: r.calorias, proteinas_meta: r.proteinas, carboidratos_meta: r.carboidratos, gorduras_meta: r.gorduras });
     toast({ title: t("metas_recalculadas_toast") });
   };
+  // Só mostra o formulário depois de carregar o perfil, para o que a pessoa digitar
+  // não ser sobrescrito pelos valores que chegam do banco.
+  if (!profile) return <div className="fixed inset-0 bg-zinc-950 flex items-center justify-center"><div className="w-8 h-8 border-4 border-zinc-700 border-t-emerald-500 rounded-full animate-spin" /></div>;
   return (
     <div className="min-h-screen bg-zinc-950 flex flex-col max-w-sm mx-auto">
       <div className="flex items-center justify-between px-4 py-4 bg-zinc-900 border-b border-zinc-800"><button onClick={() => navigate("/mais")} className="text-zinc-300"><ArrowLeft size={24}/></button><h1 className="font-bold text-zinc-50 text-lg">{t("metas")}</h1><div className="w-6"/></div>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Trash2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useToast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
@@ -43,6 +43,7 @@ export default function Jejum() {
     catch { toast({ title: t("erro_encerrar_jejum") }); } finally { setLoading(false); }
   };
 
+  const remover = async (id) => { if (!window.confirm(t("confirmar_remover"))) return; try { await base44.entities.SessaoJejum.delete(id); carregar(); } catch {} };
   const decorridoMs = ativa ? agora - new Date(ativa.inicio).getTime() : 0;
   const metaMs = (ativa?.meta_horas || metaHoras) * 3600000;
   const pct = ativa ? Math.min(100, Math.round((decorridoMs / metaMs) * 100)) : 0;
@@ -66,7 +67,7 @@ export default function Jejum() {
         )}
         <h2 className="font-bold text-zinc-50 mb-2">{t("jejum_historico")}</h2>
         {historico.length === 0 ? <p className="text-sm text-zinc-500 text-center py-4">{t("jejum_nenhum")}</p> : (
-          <div className="space-y-1">{historico.map(s => (<div key={s.id} className="flex items-center justify-between py-3 border-b border-zinc-800 text-sm"><span className="text-zinc-400">{moment(s.inicio).format("DD/MM")} · {moment(s.inicio).format("HH:mm")} → {moment(s.fim).format("HH:mm")}</span><span className="font-medium text-zinc-50">{formatDuracao(new Date(s.fim) - new Date(s.inicio))}</span></div>))}</div>
+          <div className="space-y-1">{historico.map(s => (<div key={s.id} className="flex items-center justify-between py-3 border-b border-zinc-800 text-sm"><span className="text-zinc-400">{moment(s.inicio).format("DD/MM")} · {moment(s.inicio).format("HH:mm")} → {moment(s.fim).format("HH:mm")}</span><span className="flex items-center"><span className="font-medium text-zinc-50">{formatDuracao(new Date(s.fim) - new Date(s.inicio))}</span><button onClick={() => remover(s.id)} className="ml-3 text-zinc-600 hover:text-red-400" aria-label={t("remover_registro")}><Trash2 size={16}/></button></span></div>))}</div>
         )}
       </div>
     </div>

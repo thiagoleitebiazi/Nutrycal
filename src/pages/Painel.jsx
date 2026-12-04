@@ -73,14 +73,14 @@ export default function Painel() {
               <defs><linearGradient id="gradSaldo" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#10b981" /><stop offset="100%" stopColor="#06b6d4" /></linearGradient></defs>
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className={`text-2xl font-extrabold ${saldo < 0 ? "text-red-400" : "text-zinc-50"}`}>{Math.abs(saldo).toLocaleString()}</span>
+              <span className={`text-2xl font-extrabold ${saldo < 0 ? "text-red-400" : "text-zinc-50"}`}>{formatarNumero(Math.abs(saldo), lang, 0)}</span>
               <span className="text-[10px] text-zinc-400 text-center leading-tight px-2">{saldo < 0 ? t("kcal_acima") : t("kcal_livres")}</span>
             </div>
           </div>
           <div className="flex-1 space-y-2">
             <p className="text-xs font-bold uppercase tracking-wide text-emerald-400">{t("saldo_dia")}</p>
             {[["meta_dia", meta], ["consumido", consumido], ["queimado", queimado]].map(([k, v]) => (
-              <div key={k} className="flex items-center justify-between text-sm"><span className="text-zinc-400">{t(k)}</span><span className="font-semibold text-zinc-100">{v.toLocaleString()}</span></div>
+              <div key={k} className="flex items-center justify-between text-sm"><span className="text-zinc-400">{t(k)}</span><span className="font-semibold text-zinc-100">{formatarNumero(v, lang, 0)}</span></div>
             ))}
           </div>
         </div>

@@ -45,10 +45,10 @@ export default function Amigos() {
       await base44.amigos.enviarPedido(data.userId);
       toast({ title: t("amigos_pedido_enviado_toast") });
       setEmail(""); carregarPedidos();
-    } catch (err) { toast({ title: err.message || t("erro_salvar") }); } finally { setEnviando(false); }
+    } catch (err) { toast({ title: err?.code === "23505" ? t("amigos_pedido_ja_existe") : (err.message || t("erro_salvar")) }); } finally { setEnviando(false); }
   };
-  const handleAceitar = async (id) => { await base44.amigos.aceitar(id); toast({ title: t("amigos_pedido_aceito_toast") }); carregarPedidos(); carregarAmigos(); };
-  const handleRemover = async (id) => { await base44.amigos.remover(id); carregarPedidos(); carregarAmigos(); };
+  const handleAceitar = async (id) => { try { await base44.amigos.aceitar(id); toast({ title: t("amigos_pedido_aceito_toast") }); } catch { toast({ title: t("erro_salvar") }); } carregarPedidos(); carregarAmigos(); };
+  const handleRemover = async (id) => { try { await base44.amigos.remover(id); } catch { toast({ title: t("erro_salvar") }); } carregarPedidos(); carregarAmigos(); };
 
   return (
     <div className="min-h-screen bg-zinc-950 flex flex-col max-w-sm mx-auto">
@@ -86,7 +86,7 @@ export default function Amigos() {
             <div key={a.userId} className="bg-zinc-900 rounded-xl p-4 shadow-sm">
               <div className="flex items-center justify-between mb-1">
                 <span className="font-semibold text-zinc-50">{a.nome}</span>
-                <span className="flex items-center gap-1 text-xs font-bold text-orange-500"><Flame size={14}/> {a.streak} {t("amigos_dias_seguidos")}</span>
+                <span className="flex items-center gap-3"><span className="flex items-center gap-1 text-xs font-bold text-orange-500"><Flame size={14}/> {a.streak} {t("amigos_dias_seguidos")}</span>{a.amizadeId && <button onClick={() => { if (window.confirm(t("amigos_confirmar_remover"))) handleRemover(a.amizadeId); }} className="text-zinc-500" aria-label={t("amigos_remover")}><Trash2 size={16}/></button>}</span>
               </div>
               <div className={`text-xs ${a.registrouHoje ? "text-emerald-600" : "text-zinc-500"}`}>{a.registrouHoje ? t("amigos_registrou_hoje") : t("amigos_nao_registrou_hoje")}</div>
             </div>

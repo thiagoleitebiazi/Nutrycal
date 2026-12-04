@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { ArrowLeft, Camera, ScanLine, PieChart, Hourglass, Check, Sparkles, Loader2 } from "lucide-react";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
 import { useToast } from "@/components/ui/use-toast";
@@ -101,6 +101,7 @@ export default function Premium() {
       <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-sm bg-zinc-900 border-t border-zinc-800 px-4 py-4 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
         <button onClick={handleCheckout} disabled={loading} className="w-full py-4 rounded-full font-bold text-white text-base disabled:opacity-60" style={{ background: "linear-gradient(90deg, #10b981 0%, #06b6d4 100%)" }}>{loading ? t("processando") : t("comecar_avaliacao")}</button>
         <p className="text-xs text-zinc-500 text-center mt-3 leading-relaxed">{t("cobranca_info")}</p>
+        <p className="text-[11px] text-zinc-500 text-center mt-1"><Link to="/termos" className="underline">{t("termos_label")}</Link> · <Link to="/privacidade" className="underline">{t("privacidade_label")}</Link></p>
         {native && isRevenueCatAvailable() && <button onClick={handleRestaurar} disabled={restaurando} className="w-full text-zinc-400 text-sm font-medium pt-2 disabled:opacity-60">{restaurando ? t("processando") : t("restaurar_compras")}</button>}
       </div>
     </div>
