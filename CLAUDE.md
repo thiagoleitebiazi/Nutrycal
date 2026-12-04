@@ -29,6 +29,12 @@ Produção: https://nutrycal.vercel.app (projeto Vercel `thiagoleitebiazis-proje
 - Deploy: `vercel` (preview) / `vercel --prod` (produção). Os deploys até agora foram feitos pelo CLI, não por integração com o Git.
 - App nativo: `npm run build && npx cap sync`, depois abrir com `npx cap open android|ios`.
 
+## Fluxo de trabalho (obrigatório)
+Depois de cada alteração, sem precisar pedir confirmação:
+1. `npm run build`. Se falhar, não publicar e corrigir ou avisar.
+2. `git add -A`, `git commit` e `git push` para `origin/main`.
+3. `vercel --prod` para publicar em https://nutrycal.vercel.app.
+
 ## Variáveis de ambiente
 Lista completa em `.env.example`. Nunca commitar `.env*` (exceto `.env.example`).
 Em 2026-12-04, no ambiente Development da Vercel só existiam as do Supabase e do Stripe. Estas não estão configuradas em nenhum ambiente da Vercel, então as funções correspondentes não funcionam: `ANTHROPIC_API_KEY`, `FITBIT_*`, `GOOGLE_FIT_*`, `VITE_REVENUECAT_*`.
