@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Settings, Sparkles, Timer, Moon, Droplets, BarChart2, Target, Clock, UtensilsCrossed, Bookmark, Shield, HelpCircle, RefreshCw, Globe, ChevronDown, Users, Watch, ChevronRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { usePerfil, nomeExibicao } from "@/lib/usePerfil";
 import { useToast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
 
@@ -24,21 +25,22 @@ const menuSections = [
 const ROTAS = { jejum_intermitente: "/jejum", dormir: "/sono", glicose: "/glicose", relatorio_semanal: "/relatorio-semanal", metas: "/metas", receitas_refeicoes: "/receitas", meus_alimentos: "/meus-alimentos", amigos: "/amigos", aplicativos_aparelhos: "/aplicativos-aparelhos", central_privacidade: "/central-privacidade", configuracoes: "/configuracoes", ajuda: "/ajuda" };
 
 export default function Mais() {
-  const [user, setUser] = useState(null); const [profile, setProfile] = useState(null); const navigate = useNavigate(); const { toast } = useToast();
+  const [user, setUser] = useState(null); const navigate = useNavigate(); const { toast } = useToast();
   const { t, lang, changeLanguage, languages } = useTranslation(); const [showLang, setShowLang] = useState(false);
+  const { data: profile, isLoading: carregandoPerfil } = usePerfil();
   const isPremium = !!profile?.premium;
-  useEffect(() => { base44.auth.me().then(setUser).catch(() => {}); base44.entities.UserProfile.filter({}).then(r => r.length > 0 && setProfile(r[0])).catch(() => {}); }, []);
+  useEffect(() => { base44.auth.me().then(setUser).catch(() => {}); }, []);
   const handleLogout = () => base44.auth.logout("/");
   const handleMenuClick = (key) => { if (key === "nutricao") navigate("/nutricao"); else if (ROTAS[key]) navigate(ROTAS[key]); };
-  const nome = profile?.nome || user?.full_name || t("usuario_padrao");
+  const nome = nomeExibicao(profile, user) || t("usuario_padrao");
   return (
     <div className="pb-4">
       <div className="relative bg-zinc-900">
         <div className="h-16" style={{ background: "linear-gradient(135deg, #10b981 0%, #06b6d4 100%)" }}/>
         <div className="px-4 pb-4">
           <div className="flex items-start gap-3">
-            <div className="w-16 h-16 -mt-8 flex-shrink-0 bg-zinc-800 rounded-full flex items-center justify-center border-4 border-zinc-900"><span className="text-emerald-600 font-bold text-2xl">{nome[0]}</span></div>
-            <div className="pt-2 min-w-0"><div className="font-bold text-zinc-50 text-lg flex items-center gap-2">{nome}{isPremium && <span className="bg-gradient-to-r from-emerald-500 to-cyan-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">Plus</span>}</div><div className="text-sm text-zinc-400 truncate">{user?.email || t("membro_desde")}</div></div>
+            <div className="w-16 h-16 -mt-8 flex-shrink-0 bg-zinc-800 rounded-full flex items-center justify-center border-4 border-zinc-900"><span className="text-emerald-600 font-bold text-2xl">{carregandoPerfil ? "" : nome[0]?.toUpperCase()}</span></div>
+            <div className="pt-2 min-w-0"><div className="font-bold text-zinc-50 text-lg flex items-center gap-2">{carregandoPerfil ? <span className="inline-block align-middle w-24 h-5 rounded-md bg-zinc-800 animate-pulse" /> : nome}{isPremium && <span className="bg-gradient-to-r from-emerald-500 to-cyan-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">Plus</span>}</div><div className="text-sm text-zinc-400 truncate">{user?.email || t("membro_desde")}</div></div>
           </div>
         </div>
       </div>

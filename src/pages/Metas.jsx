@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { atualizarPerfil } from "@/lib/usePerfil";
 import { calcCalorias } from "@/lib/calorias";
 import { useToast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
@@ -18,7 +19,7 @@ export default function Metas() {
   const handleSave = async () => {
     if (!profile) return; setSaving(true);
     try {
-      await base44.entities.UserProfile.update(profile.id, { calorias_meta: Number(form.calorias_meta) || 0, proteinas_meta: Number(form.proteinas_meta) || 0, carboidratos_meta: Number(form.carboidratos_meta) || 0, gorduras_meta: Number(form.gorduras_meta) || 0 });
+      await base44.entities.UserProfile.update(profile.id, { calorias_meta: Number(form.calorias_meta) || 0, proteinas_meta: Number(form.proteinas_meta) || 0, carboidratos_meta: Number(form.carboidratos_meta) || 0, gorduras_meta: Number(form.gorduras_meta) || 0 }); await atualizarPerfil();
       toast({ title: t("metas_atualizadas_toast") }); navigate("/mais");
     } catch { toast({ title: t("erro_salvar") }); } finally { setSaving(false); }
   };

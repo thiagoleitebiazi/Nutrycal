@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { atualizarPerfil } from "@/lib/usePerfil";
 import { calcCalorias } from "@/lib/calorias";
 import { useToast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
@@ -68,7 +69,7 @@ export default function Configuracoes() {
     if (!profile) return; setSaving(true);
     try {
       const metas = calcCalorias(form);
-      await base44.entities.UserProfile.update(profile.id, { nome: form.nome, idade: Number(form.idade), altura: Number(form.altura), peso_atual: Number(form.peso_atual), peso_meta: Number(form.peso_meta), nivel_atividade: form.nivel_atividade, calorias_meta: metas.calorias, proteinas_meta: metas.proteinas, carboidratos_meta: metas.carboidratos, gorduras_meta: metas.gorduras });
+      await base44.entities.UserProfile.update(profile.id, { nome: form.nome, idade: Number(form.idade), altura: Number(form.altura), peso_atual: Number(form.peso_atual), peso_meta: Number(form.peso_meta), nivel_atividade: form.nivel_atividade, calorias_meta: metas.calorias, proteinas_meta: metas.proteinas, carboidratos_meta: metas.carboidratos, gorduras_meta: metas.gorduras }); await atualizarPerfil();
       toast({ title: t("config_dados_atualizados") }); navigate("/mais");
     } catch { toast({ title: t("erro_salvar") }); } finally { setSaving(false); }
   };

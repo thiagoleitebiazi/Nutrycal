@@ -6,6 +6,7 @@ import { useTranslation } from "@/lib/i18n/LanguageContext";
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer } from "recharts";
 import moment from "moment";
 import Logo from "@/components/Logo";
+import { usePerfil, nomeExibicao } from "@/lib/usePerfil";
 import { usaImperial, kgParaLb, formatarNumero } from "@/lib/units";
 
 const ATALHOS = [
@@ -29,13 +30,13 @@ function BarraMacro({ nome, valor, meta, cor }) {
 }
 
 export default function Painel() {
-  const [user, setUser] = useState(null); const [profile, setProfile] = useState(null); const [pesos, setPesos] = useState([]); const [exercicios, setExercicios] = useState([]); const [diario, setDiario] = useState([]);
+  const [user, setUser] = useState(null); const [pesos, setPesos] = useState([]); const [exercicios, setExercicios] = useState([]); const [diario, setDiario] = useState([]);
   const today = moment().format("YYYY-MM-DD"); const navigate = useNavigate(); const { t, lang } = useTranslation();
   const imperial = usaImperial(lang); const unidade = imperial ? "lb" : "kg";
+  const { data: profile, isLoading: carregandoPerfil } = usePerfil();
   const isPremium = !!profile?.premium;
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
-    base44.entities.UserProfile.filter({}).then(r => r.length > 0 && setProfile(r[0])).catch(() => {});
     base44.entities.RegistroPeso.filter({}).then(r => setPesos(r.sort((a, b) => a.data > b.data ? 1 : -1))).catch(() => {});
     base44.entities.DiarioAlimentar.filter({ data: today }).then(setDiario).catch(() => {});
     base44.entities.RegistroExercicio.filter({ data: today }).then(setExercicios).catch(() => {});
@@ -50,7 +51,7 @@ export default function Painel() {
   const exibirPeso = kg => imperial ? kgParaLb(kg) : kg;
   const pesoData = pesos.slice(-14).map(p => ({ data: moment(p.data).format("DD/MM"), peso: exibirPeso(p.peso) }));
   const ultimoPeso = pesoData.length ? pesoData[pesoData.length - 1].peso : null;
-  const nome = profile?.nome || user?.full_name || "";
+  const primeiroNome = nomeExibicao(profile, user).split(" ")[0];
 
   const R = 52, C = 2 * Math.PI * R;
   return (
@@ -58,7 +59,7 @@ export default function Painel() {
       <header className="flex items-center justify-between">
         <div>
           <p className="text-xs text-zinc-500 capitalize">{moment().format("dddd, D MMM")}</p>
-          <h1 className="text-xl font-bold text-zinc-50">{t("ola")}{nome ? `, ${nome.split(" ")[0]}` : ""}</h1>
+          <h1 className="text-xl font-bold text-zinc-50">{t("ola")}, {carregandoPerfil ? <span className="inline-block align-middle w-24 h-5 rounded-md bg-zinc-800 animate-pulse" /> : primeiroNome}</h1>
         </div>
         <Logo size={34} />
       </header>
