@@ -1,0 +1,38 @@
+# NutryCal
+
+App de contagem de calorias e nutrição (PWA + app nativo via Capacitor). Interface e código em português.
+Produção: https://nutrycal.vercel.app (projeto Vercel `thiagoleitebiazis-projects/nutrycal`).
+
+## Stack
+- Frontend: React 18 + Vite 6, React Router 6, TanStack Query, Tailwind 3, Radix UI, Recharts, framer-motion.
+- Backend: Supabase (auth + Postgres) e funções serverless da Vercel em `api/`.
+- Pagamentos: Stripe na web (`api/create-checkout-session.js`, `api/stripe-webhook.js`) e RevenueCat no app nativo (`src/lib/purchases.js`).
+- Notificações push: web-push com VAPID (`api/push-subscription.js`, `api/cron.js`, `public/sw.js`).
+- Análise de foto de alimento: API da Anthropic (`api/analisar-foto.js`).
+- Integração de saúde: OAuth com Fitbit e Google Fit (`api/oauth/`), sincronizada pelo cron.
+- Mobile: Capacitor 8 (`capacitor.config.json`, appId `com.nutrycal.app`, webDir `dist`).
+
+## Estrutura
+- `src/pages/`: uma tela por arquivo; as rotas ficam em `src/App.jsx`.
+- `src/api/base44Client.js`: camada de dados sobre o Supabase. O nome `base44` vem da origem do projeto; as entidades (`base44.entities.X`) mapeiam tabelas do Supabase com `list/filter/get/create/update/delete`.
+- `src/lib/`: auth (`AuthContext.jsx`), i18n (`i18n/translations.js`), cálculos (`calorias.js`, `units.js`), base de alimentos (`alimentosBrasileiros.js`, `openFoodFacts.js`), preços e plataforma.
+- `api/`: funções serverless (Node). Usam `SUPABASE_SERVICE_ROLE_KEY` para acesso administrativo.
+- `supabase.sql` + `migration_*.sql`: schema do banco. As migrations são aplicadas manualmente no SQL Editor do Supabase.
+- Alias `@` aponta para `src/`.
+
+## Comandos
+- `npm install`
+- `vercel env pull .env.local --environment=development`: traz as variáveis de ambiente.
+- `npm run dev`: só o frontend (as rotas `/api/*` não funcionam).
+- `vercel dev`: frontend + funções de `api/` localmente.
+- `npm run build`: gera `dist/`.
+- Deploy: `vercel` (preview) / `vercel --prod` (produção). Os deploys até agora foram feitos pelo CLI, não por integração com o Git.
+- App nativo: `npm run build && npx cap sync`, depois abrir com `npx cap open android|ios`.
+
+## Variáveis de ambiente
+Lista completa em `.env.example`. Nunca commitar `.env*` (exceto `.env.example`).
+Em 2026-12-04, no ambiente Development da Vercel só existiam as do Supabase e do Stripe. Estas não estão configuradas em nenhum ambiente da Vercel, então as funções correspondentes não funcionam: `ANTHROPIC_API_KEY`, `FITBIT_*`, `GOOGLE_FIT_*`, `VITE_REVENUECAT_*`.
+
+## Observações
+- As pastas nativas `android/` e `ios/` não estão no repositório (estavam no `.vercelignore` e o código foi recuperado de um deploy da Vercel).
+- O bundle principal tem cerca de 1,3 MB; vale dividir com `lazy()` como já foi feito em `FotoAlimento` e `EscanearCodigo`.
