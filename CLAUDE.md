@@ -26,14 +26,14 @@ Produção: https://nutrycal.vercel.app (projeto Vercel `thiagoleitebiazis-proje
 - `npm run dev`: só o frontend (as rotas `/api/*` não funcionam).
 - `vercel dev`: frontend + funções de `api/` localmente.
 - `npm run build`: gera `dist/`.
-- Deploy: `vercel` (preview) / `vercel --prod` (produção). Os deploys até agora foram feitos pelo CLI, não por integração com o Git.
+- Deploy: automático a cada push na `main` (integração Git ↔ Vercel). `vercel` (sem `--prod`) gera um preview manual, se precisar.
 - App nativo: `npm run build && npx cap sync`, depois abrir com `npx cap open android|ios`.
 
 ## Fluxo de trabalho (obrigatório)
 Depois de cada alteração, sem precisar pedir confirmação:
 1. `npm run build`. Se falhar, não publicar e corrigir ou avisar.
 2. `git add -A`, `git commit` e `git push` para `origin/main`.
-3. `vercel --prod` para publicar em https://nutrycal.vercel.app.
+3. O push na `main` publica sozinho em https://nutrycal.vercel.app, porque o projeto da Vercel está conectado ao repositório GitHub. Não rodar `vercel --prod` (geraria deploy duplicado). Conferir com `vercel api "/v13/deployments/nutrycal.vercel.app"` (readyState READY, sha do commit).
 
 ## Variáveis de ambiente
 Lista completa em `.env.example`. Nunca commitar `.env*` (exceto `.env.example`).
