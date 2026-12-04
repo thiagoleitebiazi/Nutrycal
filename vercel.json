@@ -1,0 +1,9 @@
+{
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ],
+  "crons": [
+    { "path": "/api/cron", "schedule": "0 0 * * *" },
+    { "path": "/api/cron?job=health-sync", "schedule": "0 6 * * *" }
+  ]
+}
