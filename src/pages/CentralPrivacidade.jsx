@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useToast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
+import { apiUrl } from "@/lib/api";
 
 export default function CentralPrivacidade() {
   const navigate = useNavigate(); const { toast } = useToast(); const { t } = useTranslation();
@@ -13,7 +14,7 @@ export default function CentralPrivacidade() {
     setExcluindo(true);
     try {
       const token = await base44.auth.getAccessToken();
-      const res = await fetch("/api/delete-account", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(apiUrl("/api/delete-account"), { method: "POST", headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok) throw new Error();
       await base44.auth.logout("/");
     } catch { toast({ title: t("erro_excluir_conta") }); setExcluindo(false); }
@@ -24,7 +25,7 @@ export default function CentralPrivacidade() {
       <div className="flex-1 px-4 py-4 space-y-4 text-sm text-zinc-300">
         <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><h2 className="font-bold text-zinc-50 mb-1">{t("privacidade_guardamos_titulo")}</h2><p className="text-zinc-400">{t("privacidade_guardamos_texto")}</p></div>
         <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><h2 className="font-bold text-zinc-50 mb-1">{t("privacidade_pagamentos_titulo")}</h2><p className="text-zinc-400">{t("privacidade_pagamentos_texto")}</p></div>
-        <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><h2 className="font-bold text-zinc-50 mb-1">{t("privacidade_excluir_titulo")}</h2><p className="text-zinc-400 mb-3">{t("privacidade_excluir_texto")}</p>
+        <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><h2 className="font-bold text-zinc-50 mb-1">{t("privacidade_excluir_titulo")}</h2><p className="text-zinc-400 mb-2">{t("privacidade_excluir_texto")}</p><p className="text-zinc-500 text-xs mb-3">{t("privacidade_assinatura_loja")}</p>
           {!confirmando ? (
             <button onClick={() => setConfirmando(true)} className="w-full border-2 border-red-500 text-red-500 font-bold py-3 rounded-full">{t("privacidade_excluir_botao")}</button>
           ) : (

@@ -4,6 +4,7 @@ import { ArrowLeft, Camera, Image as ImageIcon, Loader2, RotateCcw } from "lucid
 import { base44 } from "@/api/base44Client";
 import { useToast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
+import { apiUrl } from "@/lib/api";
 
 const MAX_DIMENSAO = 1024;
 
@@ -60,12 +61,13 @@ export default function FotoAlimento() {
     try {
       const base64 = preview.split(",")[1];
       const token = await base44.auth.getAccessToken();
-      const res = await fetch("/api/analisar-foto", {
+      const res = await fetch(apiUrl("/api/analisar-foto"), {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ image: base64, mediaType: "image/jpeg" }),
       });
       const data = await res.json();
+      if (res.status === 402) { navigate("/premium"); return; }
       if (res.status === 503) { toast({ title: t("foto_nao_configurado") }); return; }
       if (res.status === 422 || data.error === "nao_identificado") { toast({ title: t("foto_nao_identificado") }); return; }
       if (!res.ok) throw new Error(data.error);

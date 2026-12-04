@@ -39,6 +39,16 @@ Depois de cada alteração, sem precisar pedir confirmação:
 Lista completa em `.env.example`. Nunca commitar `.env*` (exceto `.env.example`).
 Em 2026-12-04, no ambiente Development da Vercel só existiam as do Supabase e do Stripe. Estas não estão configuradas em nenhum ambiente da Vercel, então as funções correspondentes não funcionam: `ANTHROPIC_API_KEY`, `FITBIT_*`, `GOOGLE_FIT_*`, `VITE_REVENUECAT_*`.
 
+## Premium
+- Recursos Premium (telas envolvidas por `PremiumGate` em `src/App.jsx`): foto com IA (`/foto-alimento`, também checado no servidor em `api/analisar-foto.js`), código de barras (`/escanear`), metas personalizadas (`/metas`) e jejum (`/jejum`).
+- O status vem de `user_profiles.premium` (hook `src/lib/usePremium.js`). Só o servidor altera esse campo: Stripe via `api/stripe-webhook.js`, App Store/Google Play via `api/revenuecat-webhook.js`. A trava fica em `migration_seguranca_premium.sql`.
+- O app não tem anúncios. Não prometer "sem anúncios" enquanto não houver AdMob integrado.
+- O portal do cliente Stripe é `POST /api/create-checkout-session?action=portal`. Fica na mesma função porque o plano Hobby da Vercel limita a 12 funções em `api/` (hoje são 12; `api/_lib/` não conta).
+
+## App nativo
+- Toda chamada a `/api` deve passar por `apiUrl()` (`src/lib/api.js`); links que saem do app usam `webUrl()`.
+- As funções de `api/` chamadas pelo app aplicam `aplicarCors` (`api/_lib/cors.js`), que libera `capacitor://localhost` e `https://localhost`.
+
 ## Observações
 - As pastas nativas `android/` e `ios/` não estão no repositório (estavam no `.vercelignore` e o código foi recuperado de um deploy da Vercel).
 - O bundle principal tem cerca de 1,3 MB; vale dividir com `lazy()` como já foi feito em `FotoAlimento` e `EscanearCodigo`.

@@ -10,6 +10,7 @@ import { LanguageProvider, useTranslation } from '@/lib/i18n/LanguageContext';
 import ScrollToTop from './components/ScrollToTop';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
+import PremiumGate from '@/components/PremiumGate';
 import Welcome from './pages/Welcome';
 import Onboarding from './pages/Onboarding';
 import Entrar from './pages/Entrar';
@@ -77,12 +78,12 @@ const AuthenticatedApp = () => {
         <Route path="/nutricao" element={<Nutricao />} />
         <Route path="/premium" element={<Premium />} />
         <Route path="/checkout" element={<Checkout />} />
-        <Route path="/metas" element={<Metas />} />
+        <Route path="/metas" element={<PremiumGate tituloKey="feat_personalize_metas_t" descKey="feat_personalize_metas_d"><Metas /></PremiumGate>} />
         <Route path="/configuracoes" element={<Configuracoes />} />
         <Route path="/central-privacidade" element={<CentralPrivacidade />} />
         <Route path="/ajuda" element={<Ajuda />} />
         <Route path="/relatorio-semanal" element={<RelatorioSemanal />} />
-        <Route path="/jejum" element={<Jejum />} />
+        <Route path="/jejum" element={<PremiumGate tituloKey="feat_jejum_t" descKey="feat_jejum_d"><Jejum /></PremiumGate>} />
         <Route path="/sono" element={<Sono />} />
         <Route path="/glicose" element={<Glicose />} />
         <Route path="/receitas" element={<Receitas />} />
@@ -90,8 +91,8 @@ const AuthenticatedApp = () => {
         <Route path="/criar-receita" element={<CriarReceita />} />
         <Route path="/amigos" element={<Amigos />} />
         <Route path="/aplicativos-aparelhos" element={<AplicativosAparelhos />} />
-        <Route path="/escanear" element={<Suspense fallback={<div className="fixed inset-0 bg-black flex items-center justify-center"><div className="w-8 h-8 border-4 border-gray-600 border-t-white rounded-full animate-spin"/></div>}><EscanearCodigo /></Suspense>} />
-        <Route path="/foto-alimento" element={<Suspense fallback={<div className="fixed inset-0 bg-black flex items-center justify-center"><div className="w-8 h-8 border-4 border-gray-600 border-t-white rounded-full animate-spin"/></div>}><FotoAlimento /></Suspense>} />
+        <Route path="/escanear" element={<PremiumGate tituloKey="feat_alimentos_rapido_t" descKey="feat_alimentos_rapido_d"><Suspense fallback={<div className="fixed inset-0 bg-black flex items-center justify-center"><div className="w-8 h-8 border-4 border-gray-600 border-t-white rounded-full animate-spin"/></div>}><EscanearCodigo /></Suspense></PremiumGate>} />
+        <Route path="/foto-alimento" element={<PremiumGate tituloKey="feat_foto_ia_t" descKey="feat_foto_ia_d"><Suspense fallback={<div className="fixed inset-0 bg-black flex items-center justify-center"><div className="w-8 h-8 border-4 border-gray-600 border-t-white rounded-full animate-spin"/></div>}><FotoAlimento /></Suspense></PremiumGate>} />
       </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>

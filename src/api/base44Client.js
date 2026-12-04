@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { webUrl } from '@/lib/api';
 const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
 
 function createEntityWrapper(tableName) {
@@ -48,7 +49,7 @@ export const base44 = {
     loginViaEmailPassword: async (email, password) => { const { data, error } = await supabase.auth.signInWithPassword({ email, password }); if (error) throw error; return data; },
     register: async ({ email, password }) => { const { data, error } = await supabase.auth.signUp({ email, password }); if (error) throw error; return data; },
     verifyOtp: async ({ email, otpCode }) => { const { data, error } = await supabase.auth.verifyOtp({ email, token: otpCode, type: 'email' }); if (error) throw error; return { access_token: data.session?.access_token }; },
-    resetPasswordRequest: async (email) => { const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` }); if (error) throw error; },
+    resetPasswordRequest: async (email) => { const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${webUrl()}/reset-password` }); if (error) throw error; },
     resetPassword: async ({ newPassword }) => { const { data, error } = await supabase.auth.updateUser({ password: newPassword }); if (error) throw error; return data; },
     setToken: () => {},
     logout: async (redirectUrl) => { await supabase.auth.signOut(); if (redirectUrl) window.location.href = redirectUrl; else window.location.reload(); },

@@ -13,7 +13,7 @@ export function isRevenueCatAvailable() {
 }
 
 export async function initPurchases(appUserId) {
-  if (!isRevenueCatAvailable()) return;
+  if (!isRevenueCatAvailable() || configured) return;
   const { Purchases } = await import("@revenuecat/purchases-capacitor");
   await Purchases.configure({ apiKey: REVENUECAT_API_KEYS[getPlatform()], appUserID: appUserId });
   configured = true;

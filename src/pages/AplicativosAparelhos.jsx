@@ -4,6 +4,7 @@ import { ArrowLeft, Activity, Watch, Check, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useToast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
+import { apiUrl } from "@/lib/api";
 
 export default function AplicativosAparelhos() {
   const navigate = useNavigate();
@@ -31,7 +32,7 @@ export default function AplicativosAparelhos() {
   const handleConectar = async (provider) => {
     setConectando(provider);
     const token = await base44.auth.getAccessToken();
-    window.location.href = `/api/oauth/${provider === "google_fit" ? "google-fit" : "fitbit"}?token=${encodeURIComponent(token)}`;
+    window.location.href = apiUrl(`/api/oauth/${provider === "google_fit" ? "google-fit" : "fitbit"}?token=${encodeURIComponent(token)}`);
   };
 
   const handleDesconectar = async (id) => {

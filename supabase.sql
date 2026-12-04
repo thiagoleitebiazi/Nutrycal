@@ -59,6 +59,7 @@ CREATE TRIGGER up2 BEFORE UPDATE ON diario_alimentar FOR EACH ROW EXECUTE FUNCTI
 CREATE TRIGGER up3 BEFORE UPDATE ON registro_peso FOR EACH ROW EXECUTE FUNCTION update_updated_date();
 CREATE TRIGGER up4 BEFORE UPDATE ON registro_exercicio FOR EACH ROW EXECUTE FUNCTION update_updated_date();
 
+-- trava dos campos premium contra alteração pelo próprio usuário: migration_seguranca_premium.sql
 -- premium (ver migration_premium.sql) e notas/jejum/sono/glicose (ver migration_novas_funcionalidades.sql)
 -- já aplicados ao banco; mantidos aqui como script de referência do schema completo.
 ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS premium BOOLEAN DEFAULT false;

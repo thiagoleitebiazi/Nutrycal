@@ -4,6 +4,7 @@ import { ArrowLeft, UserPlus, Check, X, Trash2, Flame } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useToast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
+import { apiUrl } from "@/lib/api";
 
 export default function Amigos() {
   const navigate = useNavigate(); const { toast } = useToast(); const { t } = useTranslation();
@@ -17,7 +18,7 @@ export default function Amigos() {
   const carregarPedidos = async () => {
     try {
       const token = await base44.auth.getAccessToken();
-      const res = await fetch("/api/amigos?action=requests", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(apiUrl("/api/amigos?action=requests"), { method: "POST", headers: { Authorization: `Bearer ${token}` } });
       const data = await res.json();
       if (res.ok) { setRecebidos(data.recebidos || []); setEnviados(data.enviados || []); }
     } catch {}
@@ -26,7 +27,7 @@ export default function Amigos() {
     setCarregandoAmigos(true);
     try {
       const token = await base44.auth.getAccessToken();
-      const res = await fetch("/api/amigos?action=status", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(apiUrl("/api/amigos?action=status"), { method: "POST", headers: { Authorization: `Bearer ${token}` } });
       const data = await res.json();
       if (res.ok) setAmigos(data.amigos || []);
     } catch {} finally { setCarregandoAmigos(false); }
@@ -38,7 +39,7 @@ export default function Amigos() {
     setEnviando(true);
     try {
       const token = await base44.auth.getAccessToken();
-      const res = await fetch("/api/amigos?action=find", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ email: email.trim() }) });
+      const res = await fetch(apiUrl("/api/amigos?action=find"), { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ email: email.trim() }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       await base44.amigos.enviarPedido(data.userId);

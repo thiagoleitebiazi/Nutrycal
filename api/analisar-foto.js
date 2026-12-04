@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { aplicarCors } from "./_lib/cors.js";
 
 const PROMPT = `Você é um nutricionista analisando uma foto de comida. Identifique o(s) alimento(s) principais no prato e estime, para TODA a porção visível na foto (não por 100g):
 - nome: nome curto do prato/alimento em português
@@ -13,6 +14,7 @@ Responda APENAS com um objeto JSON válido, sem markdown, sem texto adicional, n
 Se a imagem não mostrar comida reconhecível, responda: {"erro": "nao_identificado"}`;
 
 export default async function handler(req, res) {
+  if (aplicarCors(req, res)) return;
   if (req.method !== "POST") {
     res.status(405).json({ error: "Method not allowed" });
     return;
@@ -28,6 +30,14 @@ export default async function handler(req, res) {
     const { data: { user }, error: authError } = await supabase.auth.getUser(token);
     if (authError || !user) {
       res.status(401).json({ error: "Sessão inválida." });
+      return;
+    }
+
+    // Recurso do Premium: cada análise custa uma chamada paga à API da Anthropic.
+    const supabaseUsuario = createClient(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_ANON_KEY, { global: { headers: { Authorization: `Bearer ${token}` } } });
+    const { data: perfil } = await supabaseUsuario.from("user_profiles").select("premium").eq("user_id", user.id).maybeSingle();
+    if (!perfil?.premium) {
+      res.status(402).json({ error: "premium_necessario" });
       return;
     }
 

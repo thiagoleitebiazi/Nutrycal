@@ -8,6 +8,7 @@ import { useTranslation } from "@/lib/i18n/LanguageContext";
 import { usaImperial, kgParaLb, lbParaKg, cmParaFtIn, ftInParaCm } from "@/lib/units";
 import { isPushSupported, getPushStatus, subscribeToPush, unsubscribeFromPush } from "@/lib/pushNotifications";
 import { Bell } from "lucide-react";
+import { apiUrl } from "@/lib/api";
 
 const ATIVIDADE_OPTIONS = [
   { value: "Não muito ativo", labelKey: "ativ_nao_muito_label" },
@@ -42,7 +43,7 @@ export default function Configuracoes() {
     setTestLoading(true);
     try {
       const token = await base44.auth.getAccessToken();
-      const res = await fetch("/api/send-test-push", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(apiUrl("/api/send-test-push"), { method: "POST", headers: { Authorization: `Bearer ${token}` } });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       toast({ title: t("lembretes_teste_enviado") });

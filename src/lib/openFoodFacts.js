@@ -1,3 +1,5 @@
+import { apiUrl } from "@/lib/api";
+
 function mapProduto(p, barcode, lang = "pt") {
   const n = p.nutriments || {};
   return {
@@ -27,7 +29,7 @@ export async function buscarProdutoPorCodigo(barcode, lang = "pt") {
 
 export async function buscarProdutosPorNome(query, lang = "pt") {
   if (!query || query.trim().length < 2) return [];
-  const res = await fetch(`/api/search-food?q=${encodeURIComponent(query)}&lang=${lang}`);
+  const res = await fetch(apiUrl(`/api/search-food?q=${encodeURIComponent(query)}&lang=${lang}`));
   if (!res.ok) throw new Error("Falha ao buscar alimentos.");
   const json = await res.json();
   const produtos = (json.produtos || [])

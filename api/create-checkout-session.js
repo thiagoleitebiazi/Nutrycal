@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
+import { aplicarCors } from "./_lib/cors.js";
 
 const PRICE_IDS = {
   mensal: { BRL: "price_1U7kZBRtjOfwbaoaLXX3X06F", USD: "price_1U7kZCRtjOfwbaoaIDNe9tw9", EUR: "price_1U7kZCRtjOfwbaoafWtzCIiY", GBP: "price_1U7kZCRtjOfwbaoak8UWuMqR" },
@@ -11,7 +12,11 @@ function randomSuffix() {
   return Array.from({ length: 8 }, () => letters[Math.floor(Math.random() * letters.length)]).join("");
 }
 
+// POST /api/create-checkout-session            → inicia a assinatura (Stripe Checkout)
+// POST /api/create-checkout-session?action=portal → abre o portal do cliente (gerenciar/cancelar)
+// O portal fica nesta mesma função porque o plano Hobby da Vercel limita a 12 funções.
 export default async function handler(req, res) {
+  if (aplicarCors(req, res)) return;
   if (req.method !== "POST") {
     res.status(405).json({ error: "Method not allowed" });
     return;
@@ -25,10 +30,29 @@ export default async function handler(req, res) {
       return;
     }
 
-    const supabase = createClient(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_ANON_KEY);
+    const supabase = createClient(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_ANON_KEY, { global: { headers: { Authorization: `Bearer ${token}` } } });
     const { data: { user }, error: authError } = await supabase.auth.getUser(token);
     if (authError || !user) {
       res.status(401).json({ error: "Sessão inválida." });
+      return;
+    }
+
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2026-07-29.dahlia" });
+    const origin = req.headers.origin && req.headers.origin.startsWith("http") && !req.headers.origin.includes("localhost")
+      ? req.headers.origin
+      : `https://${req.headers.host}`;
+
+    if (req.query.action === "portal") {
+      const { data: perfil } = await supabase.from("user_profiles").select("stripe_customer_id").eq("user_id", user.id).maybeSingle();
+      if (!perfil?.stripe_customer_id) {
+        res.status(404).json({ error: "sem_assinatura_web" });
+        return;
+      }
+      const portal = await stripe.billingPortal.sessions.create({
+        customer: perfil.stripe_customer_id,
+        return_url: `${origin}/premium`,
+      });
+      res.status(200).json({ url: portal.url });
       return;
     }
 
@@ -38,9 +62,6 @@ export default async function handler(req, res) {
       res.status(400).json({ error: "Plano ou moeda inválidos." });
       return;
     }
-
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2026-07-29.dahlia" });
-    const origin = req.headers.origin || `https://${req.headers.host}`;
 
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",

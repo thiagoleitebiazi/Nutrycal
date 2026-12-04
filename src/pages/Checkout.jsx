@@ -6,6 +6,7 @@ import { useTranslation } from "@/lib/i18n/LanguageContext";
 import { isNativePlatform } from "@/lib/platform";
 import { isRevenueCatAvailable, initPurchases, getOfferings, purchasePackage } from "@/lib/purchases";
 import { MOEDAS, PLANOS, moedaPorIdioma } from "@/lib/pricing";
+import { apiUrl } from "@/lib/api";
 export default function Checkout() {
   const navigate = useNavigate(); const location = useLocation(); const [searchParams] = useSearchParams();
   const plano = location.state?.plano || "anual";
@@ -42,7 +43,7 @@ export default function Checkout() {
       }
       const token = await base44.auth.getAccessToken();
       if (!token) { setErro(t("checkout_sessao_expirou")); setLoading(false); return; }
-      const res = await fetch("/api/create-checkout-session", {
+      const res = await fetch(apiUrl("/api/create-checkout-session"), {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ plano, moeda }),

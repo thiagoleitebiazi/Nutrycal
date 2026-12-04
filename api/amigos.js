@@ -1,4 +1,32 @@
 import { createClient } from "@supabase/supabase-js";
+import { aplicarCors } from "./_lib/cors.js";
+
+// O listUsers do supabase-js ignora filtro por e-mail (só aceita page/perPage).
+// Usamos o parâmetro "filter" da API admin do GoTrue e conferimos o e-mail exato;
+// se não achar, percorremos as páginas como reserva. Nunca devolve outra pessoa.
+async function buscarUsuarioPorEmail(supabaseAdmin, email) {
+  const url = process.env.VITE_SUPABASE_URL.replace(/\/$/, "");
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const mesmoEmail = u => (u.email || "").toLowerCase() === email;
+  try {
+    const r = await fetch(`${url}/auth/v1/admin/users?filter=${encodeURIComponent(email)}&per_page=50`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    });
+    if (r.ok) {
+      const j = await r.json();
+      const achado = (j.users || []).find(mesmoEmail);
+      if (achado) return achado;
+    }
+  } catch {}
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw error;
+    const achado = (data?.users || []).find(mesmoEmail);
+    if (achado) return achado;
+    if (!data?.users || data.users.length < 1000) break;
+  }
+  return null;
+}
 
 function calcularStreak(datasSet) {
   let streak = 0;
@@ -15,6 +43,7 @@ function calcularStreak(datasSet) {
 }
 
 export default async function handler(req, res) {
+  if (aplicarCors(req, res)) return;
   if (req.method !== "POST") {
     res.status(405).json({ error: "Method not allowed" });
     return;
@@ -39,13 +68,12 @@ export default async function handler(req, res) {
     if (action === "find") {
       const { email } = req.body || {};
       if (!email) { res.status(400).json({ error: "E-mail ausente." }); return; }
-      if (email.toLowerCase().trim() === user.email.toLowerCase().trim()) {
+      const emailAlvo = String(email).toLowerCase().trim();
+      if (emailAlvo === (user.email || "").toLowerCase().trim()) {
         res.status(400).json({ error: "Você não pode adicionar a si mesmo." });
         return;
       }
-      const { data: found, error: findError } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1, email: email.toLowerCase().trim() });
-      if (findError) throw findError;
-      const alvo = found?.users?.[0];
+      const alvo = await buscarUsuarioPorEmail(supabaseAdmin, emailAlvo);
       if (!alvo) { res.status(404).json({ error: "Nenhum usuário do NutryCal encontrado com esse e-mail." }); return; }
       const { data: perfil } = await supabaseAdmin.from("user_profiles").select("nome").eq("user_id", alvo.id).single();
       res.status(200).json({ userId: alvo.id, nome: perfil?.nome || "Usuário" });

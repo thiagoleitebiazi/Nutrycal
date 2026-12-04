@@ -7,8 +7,8 @@ import { useTranslation } from "@/lib/i18n/LanguageContext";
 
 const menuSections = [
   { sectionKey: "menu_secao_acompanhamento", items: [
-    { icon: Timer, key: "jejum_intermitente" }, { icon: Moon, key: "dormir" }, { icon: Droplets, key: "glicose" },
-    { icon: BarChart2, key: "relatorio_semanal", badge: true }, { icon: Target, key: "metas" }, { icon: Clock, key: "nutricao" },
+    { icon: Timer, key: "jejum_intermitente", premium: true }, { icon: Moon, key: "dormir" }, { icon: Droplets, key: "glicose" },
+    { icon: BarChart2, key: "relatorio_semanal", badge: true }, { icon: Target, key: "metas", premium: true }, { icon: Clock, key: "nutricao" },
   ]},
   { sectionKey: "menu_secao_alimentos", items: [
     { icon: UtensilsCrossed, key: "receitas_refeicoes" }, { icon: Bookmark, key: "meus_alimentos" },
@@ -60,6 +60,7 @@ export default function Mais() {
               <button key={item.key} onClick={() => handleMenuClick(item.key)} className={`w-full flex items-center gap-4 px-4 py-4 hover:bg-zinc-800 text-left ${i < section.items.length - 1 ? "border-b border-zinc-800" : ""}`}>
                 <item.icon size={20} className="text-zinc-400"/>
                 <div className="flex-1"><span className="font-medium text-zinc-100">{t(item.key)}</span>{item.subKey && <div className="text-xs text-zinc-500">{t(item.subKey)}</div>}</div>
+                {item.premium && !isPremium && <Crown size={16} className="text-yellow-400"/>}
                 {item.badge && <span className="bg-emerald-600 text-white text-xs font-bold px-2 py-0.5 rounded">{t("novo_badge")}</span>}
                 <ChevronRight size={16} className="text-zinc-600"/>
               </button>
