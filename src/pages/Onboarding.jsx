@@ -153,9 +153,10 @@ export default function Onboarding() {
       );
       case 3: return (
         <div className="px-6">
+          <h2 className="text-2xl font-bold text-zinc-50 mb-4">{t("ob_titulo_meta")}</h2>
           <label className="text-sm text-zinc-400 mb-1 block">{t("ob_label_peso_meta")} ({unidadePeso})</label>
           <input type="number" value={imperial ? pesoMetaLb : data.peso_meta} onChange={e => imperial ? onPesoMetaLb(e.target.value) : set("peso_meta", e.target.value)} className={campo(false)} />
-          <h2 className="text-xl font-bold text-zinc-50 mt-6 mb-3">{t("ob_titulo_meta_semanal")}</h2>
+          <p className="text-sm text-zinc-400 mt-6 mb-2">{t("ob_titulo_meta_semanal")}</p>
           <div className="space-y-2">{RITMOS.map(o => (
             <button key={o.value} onClick={() => set("meta_semanal", o.value)} className={opcao((data.meta_semanal || RITMO_PADRAO[data.objetivo]) === o.value)}><span className="font-semibold text-zinc-100">{t(o.key)}</span></button>
           ))}</div>

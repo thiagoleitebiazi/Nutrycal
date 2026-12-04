@@ -273,7 +273,7 @@ export const translations = {
   tab_visao_geral: { pt: "Resumo", en: "Summary", es: "Resumen", fr: "Résumé", de: "Übersicht" },
   tab_calorias: { pt: "Por refeição", en: "By meal", es: "Por comida", fr: "Par repas", de: "Nach Mahlzeit" },
   tab_nutrientes: { pt: "Nutrientes", en: "Nutrients", es: "Nutrientes", fr: "Nutriments", de: "Nährstoffe" },
-  tab_macros: { pt: "Divisão de macros", en: "Macro split", es: "División de macros", fr: "Répartition des macros", de: "Makroverteilung" },
+  tab_macros: { pt: "Macros", en: "Macros", es: "Macros", fr: "Macros", de: "Makros" },
   nutr_metade_ja_foi: { pt: "Seu dia até agora", en: "Your day so far", es: "Tu día hasta ahora", fr: "Votre journée jusqu'ici", de: "Dein Tag bisher" },
   nutr_impulsionar: { pt: "Ideias para fechar o dia bem:", en: "Ideas to finish the day well:", es: "Ideas para cerrar bien el día:", fr: "Idées pour bien finir la journée :", de: "Ideen für einen guten Tagesabschluss:" },
   nutr_monitore: { pt: "Monitore sua alimentação", en: "Track your eating", es: "Monitorea tu alimentación", fr: "Suivez votre alimentation", de: "Verfolge deine Ernährung" },
@@ -569,4 +569,5 @@ export const translations = {
   ob_previa_meta: { pt: "Sua meta inicial", en: "Your starting target", es: "Tu meta inicial", fr: "Votre objectif de départ", de: "Dein Startziel" },
   ob_previa_kcal: { pt: "kcal por dia", en: "kcal per day", es: "kcal por día", fr: "kcal par jour", de: "kcal pro Tag" },
   ob_previa_nota: { pt: "Dá para ajustar depois, a qualquer momento.", en: "You can change it any time.", es: "Puedes ajustarla cuando quieras.", fr: "Vous pourrez l'ajuster à tout moment.", de: "Du kannst es jederzeit anpassen." },
+  ob_titulo_meta: { pt: "Sua meta", en: "Your goal", es: "Tu meta", fr: "Votre objectif", de: "Dein Ziel" },
 };

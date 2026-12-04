@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
-import { usaImperial, kgParaLb, unidadePeso } from "@/lib/units";
+import { usaImperial, kgParaLb, unidadePeso, formatarNumero } from "@/lib/units";
 import moment from "moment";
 
 export default function RelatorioSemanal() {
@@ -40,7 +40,7 @@ export default function RelatorioSemanal() {
         <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><div className="text-sm text-zinc-400 mb-1">{t("relatorio_media_calorias")}</div><div className="text-2xl font-bold text-zinc-50">{mediaCal.toLocaleString()} <span className="text-sm font-normal text-zinc-500">/ {t("meta")} {metaCal.toLocaleString()}</span></div></div>
         <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><div className="text-sm text-zinc-400 mb-2">{t("relatorio_macros_semana")}</div><div className="flex justify-around text-center"><div><div className="font-bold text-zinc-50">{totalProt}g</div><div className="text-xs text-zinc-400">{t("proteinas")}</div></div><div><div className="font-bold text-zinc-50">{totalCarb}g</div><div className="text-xs text-zinc-400">{t("carboidratos")}</div></div><div><div className="font-bold text-zinc-50">{totalGord}g</div><div className="text-xs text-zinc-400">{t("gorduras")}</div></div></div></div>
         <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><div className="text-sm text-zinc-400 mb-1">{t("relatorio_calorias_queimadas")}</div><div className="text-2xl font-bold text-zinc-50">{totalExCal.toLocaleString()} cal</div></div>
-        <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><div className="text-sm text-zinc-400 mb-1">{t("relatorio_variacao_peso")}</div><div className="text-2xl font-bold text-zinc-50">{variacaoPeso === null ? t("relatorio_sem_dados") : `${variacaoPeso > 0 ? "+" : ""}${variacaoPeso.toFixed(1)} ${unidade}`}</div></div>
+        <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><div className="text-sm text-zinc-400 mb-1">{t("relatorio_variacao_peso")}</div><div className="text-2xl font-bold text-zinc-50">{variacaoPeso === null ? t("relatorio_sem_dados") : `${variacaoPeso > 0 ? "+" : ""}${formatarNumero(variacaoPeso, lang)} ${unidade}`}</div></div>
         {diasComRegistro === 0 && <p className="text-sm text-zinc-500 text-center pt-4">{t("relatorio_vazio")}</p>}
       </div>
     </div>

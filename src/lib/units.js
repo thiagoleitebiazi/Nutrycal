@@ -20,3 +20,8 @@ export const formatarAltura = (cm, lang) => {
   return `${ft}'${inch}"`;
 };
 export const unidadePeso = lang => usaImperial(lang) ? "lb" : "kg";
+
+// Formata números no padrão do idioma: 67,8 (pt/es/fr/de) ou 67.8 (en).
+const LOCALES = { pt: "pt-BR", en: "en-US", es: "es-ES", fr: "fr-FR", de: "de-DE" };
+export const formatarNumero = (n, lang, casas = 1) =>
+  Number(n).toLocaleString(LOCALES[lang] || "pt-BR", { maximumFractionDigits: casas });

@@ -40,7 +40,7 @@ export default function Welcome() {
       <div className="text-center mb-6 flex flex-col items-center">
         <Logo size={44} className="mb-2" />
         <p className="text-zinc-400 text-sm mb-1">{t("bem_vindo_ao")}</p>
-        <h1 className="text-3xl font-bold text-emerald-700">NutryCal</h1>
+        <h1 className="text-3xl font-extrabold text-emerald-400">NutryCal</h1>
       </div>
       <div className="w-full relative rounded-2xl overflow-hidden mb-6" style={{ height: 320 }}>
         <AnimatePresence mode="wait">
@@ -52,7 +52,7 @@ export default function Welcome() {
       <AnimatePresence mode="wait">
         <motion.div key={current} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="text-center mb-4">
           <p className="text-xl font-bold text-zinc-50">{slide.title}</p>
-          <p className="text-xl font-bold text-zinc-50">{slide.subtitle}</p>
+          <p className="text-base text-zinc-400 mt-1">{slide.subtitle}</p>
         </motion.div>
       </AnimatePresence>
       <div className="flex gap-2 mb-8">

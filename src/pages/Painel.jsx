@@ -6,7 +6,7 @@ import { useTranslation } from "@/lib/i18n/LanguageContext";
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer } from "recharts";
 import moment from "moment";
 import Logo from "@/components/Logo";
-import { usaImperial, kgParaLb } from "@/lib/units";
+import { usaImperial, kgParaLb, formatarNumero } from "@/lib/units";
 
 const ATALHOS = [
   { key: "add_registrar_alimento", icon: Search, to: "/diario" },
@@ -107,7 +107,7 @@ export default function Painel() {
       <button onClick={() => navigate("/progresso")} className="w-full rounded-3xl p-5 bg-zinc-900 text-left">
         <div className="flex items-center justify-between mb-2">
           <span className="text-sm font-bold text-zinc-50">{t("seu_peso")}</span>
-          <span className="text-sm text-zinc-400 flex items-center gap-1">{ultimoPeso ? `${ultimoPeso} ${unidade}` : ""}<ChevronRight size={16} /></span>
+          <span className="text-sm text-zinc-400 flex items-center gap-1">{ultimoPeso ? `${formatarNumero(ultimoPeso, lang)} ${unidade}` : ""}<ChevronRight size={16} /></span>
         </div>
         {pesoData.length > 1 ? (
           <ResponsiveContainer width="100%" height={90}>

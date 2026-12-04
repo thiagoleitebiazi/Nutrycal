@@ -36,9 +36,9 @@ export default function Mais() {
       <div className="relative bg-zinc-900">
         <div className="h-16" style={{ background: "linear-gradient(135deg, #10b981 0%, #06b6d4 100%)" }}/>
         <div className="px-4 pb-4">
-          <div className="flex items-end gap-3 -mt-8">
-            <div className="w-16 h-16 bg-emerald-500/25 rounded-full flex items-center justify-center border-4 border-zinc-900"><span className="text-emerald-600 font-bold text-2xl">{nome[0]}</span></div>
-            <div className="pb-2"><div className="font-bold text-zinc-50 text-lg flex items-center gap-2">{nome}{isPremium && <span className="bg-gradient-to-r from-emerald-500 to-cyan-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">Plus</span>}</div><div className="text-sm text-zinc-400">{user?.email || t("membro_desde")}</div></div>
+          <div className="flex items-start gap-3">
+            <div className="w-16 h-16 -mt-8 flex-shrink-0 bg-zinc-800 rounded-full flex items-center justify-center border-4 border-zinc-900"><span className="text-emerald-600 font-bold text-2xl">{nome[0]}</span></div>
+            <div className="pt-2 min-w-0"><div className="font-bold text-zinc-50 text-lg flex items-center gap-2">{nome}{isPremium && <span className="bg-gradient-to-r from-emerald-500 to-cyan-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">Plus</span>}</div><div className="text-sm text-zinc-400 truncate">{user?.email || t("membro_desde")}</div></div>
           </div>
         </div>
       </div>
