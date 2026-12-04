@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, FileText, Settings, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, FileText, Settings, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
@@ -26,10 +26,10 @@ export default function Nutricao() {
   };
   return (
     <div className="min-h-screen bg-zinc-900 max-w-sm mx-auto">
-      <div className="flex items-center justify-between px-4 pt-4 pb-2 border-b border-zinc-800"><button onClick={() => navigate(-1)} className="text-zinc-400"><ArrowLeft size={20}/></button><span className="font-bold text-zinc-50">{t("nutricao")}</span><div className="flex gap-3 text-zinc-400"><FileText size={20}/><Settings size={20}/></div></div>
-      <div className="flex border-b border-zinc-800 overflow-x-auto">{TABS.map(tabName => <button key={tabName} onClick={() => setTab(tabName)} className={`flex-1 py-3 text-xs font-bold whitespace-nowrap px-2 border-b-2 ${tab===tabName ? "border-emerald-600 text-emerald-600" : "border-transparent text-zinc-500"}`}>{t(TAB_KEYS[tabName])}</button>)}</div>
+      <div className="flex items-center justify-between px-4 pt-4 pb-2 border-b border-zinc-800"><button onClick={() => navigate(-1)} className="text-zinc-400"><ArrowLeft size={20}/></button><span className="font-bold text-zinc-50">{t("nutricao")}</span><div className="w-5"/></div>
+      <div className="flex gap-2 px-4 py-3 overflow-x-auto">{TABS.map(tabName => <button key={tabName} onClick={() => setTab(tabName)} className={`py-1.5 px-3 rounded-full text-xs font-semibold whitespace-nowrap ${tab===tabName ? "bg-emerald-500/15 text-emerald-400" : "bg-zinc-900 text-zinc-400"}`}>{t(TAB_KEYS[tabName])}</button>)}</div>
       <div className="overflow-y-auto pb-20 mt-3">{renderTab()}</div>
-      {profile && !profile.premium && <button onClick={() => navigate("/premium")} className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-sm bg-emerald-600 flex items-center flex-wrap justify-between gap-x-2 gap-y-1 px-4 py-3"><div className="flex items-center gap-2"><span className="text-yellow-400">🔒</span><span className="text-white text-xs font-medium">{t("macros_personalizado")}</span></div><span className="text-white text-xs font-bold">{t("disponivel_premium")} &rsaquo;</span></button>}
+      {profile && !profile.premium && <button onClick={() => navigate("/premium")} className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-sm bg-emerald-600 flex items-center flex-wrap justify-between gap-x-2 gap-y-1 px-4 py-3"><div className="flex items-center gap-2"><Sparkles size={16} className="text-cyan-300"/><span className="text-white text-xs font-medium">{t("macros_personalizado")}</span></div><span className="text-white text-xs font-bold">{t("disponivel_premium")} &rsaquo;</span></button>}
     </div>
   );
 }

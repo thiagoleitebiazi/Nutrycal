@@ -3,6 +3,9 @@
 App de contagem de calorias e nutrição (PWA + app nativo via Capacitor). Interface e código em português.
 Produção: https://nutrycal.vercel.app (projeto Vercel `thiagoleitebiazis-projects/nutrycal`).
 
+## Identidade própria (obrigatório)
+O app oferece funcionalidades parecidas com as de outros contadores de calorias, mas a expressão (textos, nomes, visual, navegação, onboarding) precisa ser própria e não pode lembrar o MyFitnessPal. Antes de criar ou alterar telas ou textos, siga [docs/PROMPT-identidade-propria.md](docs/PROMPT-identidade-propria.md). O plano pago se chama **NutryCal Plus** na interface; internamente o campo continua `premium`.
+
 ## Stack
 - Frontend: React 18 + Vite 6, React Router 6, TanStack Query, Tailwind 3, Radix UI, Recharts, framer-motion.
 - Backend: Supabase (auth + Postgres) e funções serverless da Vercel em `api/`.

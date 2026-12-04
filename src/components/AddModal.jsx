@@ -1,37 +1,33 @@
-import { Link, useNavigate } from "react-router-dom";
-import { Search, Scan, Camera, Droplets, Weight, Flame } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Search, ScanBarcode, Camera, GlassWater, Scale, Dumbbell, X } from "lucide-react";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
+
+const ACOES = [
+  { key: "add_registrar_alimento", icon: Search, to: "/diario", cor: "bg-emerald-500/15 text-emerald-400" },
+  { key: "add_codigo_barras", icon: ScanBarcode, to: "/escanear", cor: "bg-cyan-500/15 text-cyan-400" },
+  { key: "add_foto", icon: Camera, to: "/foto-alimento", cor: "bg-violet-500/15 text-violet-400" },
+  { key: "add_agua", icon: GlassWater, to: "/diario", cor: "bg-sky-500/15 text-sky-400" },
+  { key: "add_peso", icon: Scale, to: "/progresso", cor: "bg-lime-500/15 text-lime-400" },
+  { key: "add_exercicio", icon: Dumbbell, to: "/diario", cor: "bg-orange-500/15 text-orange-400" },
+];
 
 export default function AddModal({ onClose }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-end" onClick={onClose}>
-      <div className="w-full max-w-sm mx-auto bg-zinc-900 rounded-t-3xl p-6" onClick={e => e.stopPropagation()}>
-        <div className="grid grid-cols-3 gap-3 mb-4">
-          <Link to="/diario" onClick={onClose} className="flex flex-col items-center gap-2 p-4 bg-zinc-950 rounded-2xl">
-            <div className="w-12 h-12 bg-emerald-600 rounded-full flex items-center justify-center"><Search size={22} className="text-white"/></div>
-            <span className="text-xs font-medium text-zinc-100 text-center">{t("add_registrar_alimento")}</span>
-          </Link>
-          <button onClick={() => { onClose(); navigate("/escanear"); }} className="flex flex-col items-center gap-2 p-4 bg-zinc-950 rounded-2xl">
-            <div className="w-12 h-12 bg-red-500 rounded-full flex items-center justify-center"><Scan size={22} className="text-white"/></div>
-            <span className="text-xs font-medium text-zinc-100 text-center">{t("add_codigo_barras")}</span>
-          </button>
-          <button onClick={() => { onClose(); navigate("/foto-alimento"); }} className="flex flex-col items-center gap-2 p-4 bg-zinc-950 rounded-2xl">
-            <div className="w-12 h-12 bg-purple-500 rounded-full flex items-center justify-center"><Camera size={22} className="text-white"/></div>
-            <span className="text-xs font-medium text-zinc-100 text-center">{t("add_foto")}</span>
-          </button>
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-end" onClick={onClose}>
+      <div className="w-full max-w-sm mx-auto bg-zinc-900 rounded-t-3xl p-5" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-bold text-zinc-50">{t("add_titulo")}</h3>
+          <button onClick={onClose} className="text-zinc-500"><X size={20} /></button>
         </div>
-        <div className="space-y-1">
-          <button onClick={() => { onClose(); navigate("/diario"); }} className="w-full flex items-center gap-4 py-4 border-b border-zinc-800">
-            <Droplets size={20} className="text-blue-500"/><span className="font-medium text-zinc-100">{t("add_agua")}</span>
-          </button>
-          <button onClick={() => { onClose(); navigate("/progresso"); }} className="w-full flex items-center gap-4 py-4 border-b border-zinc-800">
-            <Weight size={20} className="text-green-500"/><span className="font-medium text-zinc-100">{t("add_peso")}</span>
-          </button>
-          <button onClick={() => { onClose(); navigate("/diario"); }} className="w-full flex items-center gap-4 py-4">
-            <Flame size={20} className="text-orange-500"/><span className="font-medium text-zinc-100">{t("add_exercicio")}</span>
-          </button>
+        <div className="grid grid-cols-2 gap-2">
+          {ACOES.map(a => (
+            <button key={a.key} onClick={() => { onClose(); navigate(a.to); }} className="flex items-center gap-3 p-3 rounded-2xl bg-zinc-950 text-left">
+              <span className={`w-10 h-10 rounded-xl flex items-center justify-center ${a.cor}`}><a.icon size={20} /></span>
+              <span className="text-sm font-medium text-zinc-100">{t(a.key)}</span>
+            </button>
+          ))}
         </div>
       </div>
     </div>

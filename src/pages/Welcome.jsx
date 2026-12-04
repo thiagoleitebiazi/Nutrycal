@@ -11,7 +11,7 @@ export default function Welcome() {
     { image: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=600&q=80",
       overlay: (<div className="absolute bottom-6 left-6 bg-black/50 backdrop-blur-sm rounded-xl p-4 text-white">
         <div className="flex items-center justify-between mb-2"><span className="font-bold text-sm">{t("proteinas")}</span><span className="text-xs text-zinc-300">7d</span></div>
-        <div className="flex items-end gap-1 mb-1">{[4,5,6,7,6,7,8].map((h,i)=><div key={i} className="bg-yellow-400 rounded-sm w-5" style={{height:`${h*6}px`}}/>)}</div>
+        <div className="flex items-end gap-1 mb-1">{[4,5,6,7,6,7,8].map((h,i)=><div key={i} className="bg-cyan-400 rounded-sm w-5" style={{height:`${h*6}px`}}/>)}</div>
       </div>),
       title: t("slide1_titulo"), subtitle: t("slide1_sub") },
     { image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=600&q=80",
@@ -24,13 +24,13 @@ export default function Welcome() {
     { image: "https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=600&q=80",
       overlay: (<div className="absolute inset-4 bg-zinc-900/90 rounded-2xl p-4">
         <div className="flex items-center gap-2 mb-2"><div className="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center text-white text-xs font-bold">N</div>
-        <div><div className="text-emerald-600 font-bold text-sm">NutryCal</div><div className="text-xs text-zinc-400">Premium</div></div></div>
-        <div className="text-lg font-bold text-zinc-100 mb-1">{t("hoje")}</div>
+        <div><div className="text-emerald-600 font-bold text-sm">NutryCal</div><div className="text-xs text-zinc-400">Plus</div></div></div>
+        <div className="text-lg font-bold text-zinc-100 mb-1">{t("saldo_dia")}</div>
         <div className="bg-zinc-950 rounded-xl p-3"><div className="text-sm font-semibold mb-1">{t("calorias")}</div>
         <div className="flex items-center gap-4"><div className="relative w-16 h-16">
           <svg className="w-16 h-16 -rotate-90" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="#3f3f46" strokeWidth="3"/><circle cx="18" cy="18" r="14" fill="none" stroke="#059669" strokeWidth="3" strokeDasharray="55 100" strokeLinecap="round"/></svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-xs font-bold">1,250</span><span className="text-xs text-zinc-400">{t("restantes")}</span></div></div>
-        <div className="text-xs space-y-1"><div>🎯 {t("meta")} 1,500</div><div>🍽️ {t("alimentos")} 650</div><div>🔥 {t("exercicio")} 400</div></div></div></div></div>),
+          <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-xs font-bold">1,250</span><span className="text-xs text-zinc-400">{t("kcal_livres")}</span></div></div>
+        <div className="text-xs space-y-1"><div>{t("meta_dia")} 1.500</div><div>{t("consumido")} 650</div><div>{t("queimado")} 400</div></div></div></div></div>),
       title: t("slide3_titulo"), subtitle: t("slide3_sub") }
   ];
   useEffect(() => { const timer = setInterval(() => setCurrent(c => (c+1)%slides.length), 4000); return () => clearInterval(timer); }, [slides.length]);
@@ -58,7 +58,7 @@ export default function Welcome() {
       <div className="flex gap-2 mb-8">
         {slides.map((_, i) => <button key={i} onClick={() => setCurrent(i)} className={`w-2 h-2 rounded-full transition-all ${i === current ? "bg-emerald-600 w-4" : "bg-zinc-700"}`} />)}
       </div>
-      <Link to="/onboarding" className="w-full"><button className="w-full bg-emerald-600 text-white font-bold py-4 rounded-full text-sm tracking-widest mb-4">{t("registre_gratis")}</button></Link>
+      <Link to="/onboarding" className="w-full"><button className="w-full text-white font-bold py-4 rounded-2xl text-base mb-4" style={{ background: "linear-gradient(135deg, #10b981 0%, #06b6d4 100%)" }}>{t("registre_gratis")}</button></Link>
       <Link to="/entrar" className="text-emerald-600 font-semibold text-base">{t("entrar")}</Link>
       <p className="text-zinc-500 text-xs mt-auto pt-8">Versão 1.0.0</p>
     </div>
