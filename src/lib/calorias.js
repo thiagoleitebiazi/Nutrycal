@@ -1,3 +1,15 @@
+// Ajuste diário (kcal) aplicado à manutenção conforme o ritmo semanal escolhido.
+export const AJUSTE_SEMANAL = { "Perder 0,25 kg por semana": -250, "Perder 0,5 kg por semana": -500, "Ganhar 0,25 kg por semana": 250, "Ganhar 0,5 kg por semana": 500 };
+
+// Projeção de peso: se todos os dias fossem como hoje, quanto a pessoa pesaria em N semanas.
+// 7.700 kcal ≈ 1 kg de gordura corporal (aproximação usual).
+export function projetarPeso({ pesoAtual, metaCalorias, metaSemanal, consumido, queimado, semanas = 5 }) {
+  const manutencao = (Number(metaCalorias) || 0) - (AJUSTE_SEMANAL[metaSemanal] || 0);
+  const liquido = (Number(consumido) || 0) - (Number(queimado) || 0);
+  const kg = Number(pesoAtual) + ((liquido - manutencao) * semanas * 7) / 7700;
+  return Math.round(kg * 10) / 10;
+}
+
 export function calcCalorias(d) {
   const peso = Number(d.peso_atual), altura = Number(d.altura), idade = Number(d.idade);
   if (!peso || !altura || !idade) return { calorias: 2000, proteinas: 100, carboidratos: 250, gorduras: 65 };

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { Settings, Sparkles, Timer, Moon, Droplets, BarChart2, Target, Clock, UtensilsCrossed, Bookmark, Shield, HelpCircle, RefreshCw, Globe, ChevronDown, Users, Watch, ChevronRight } from "lucide-react";
+import { Settings, Sparkles, Timer, Moon, Droplets, BarChart2, Target, Clock, UtensilsCrossed, Bookmark, Shield, HelpCircle, RefreshCw, Globe, ChevronDown, Users, Watch, ChevronRight, Flame } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { usePerfil, nomeExibicao } from "@/lib/usePerfil";
 import { useToast } from "@/components/ui/use-toast";
@@ -29,6 +29,17 @@ export default function Mais() {
   const [user, setUser] = useState(null); const navigate = useNavigate(); const { toast } = useToast();
   const { t, lang, changeLanguage, languages } = useTranslation(); const [showLang, setShowLang] = useState(false);
   const { data: profile, isLoading: carregandoPerfil } = usePerfil();
+  // Sequência: dias seguidos com pelo menos um alimento registrado (contando até hoje ou ontem).
+  const [sequencia, setSequencia] = useState(0);
+  useEffect(() => {
+    base44.entities.DiarioAlimentar.filter({}, "-data", 1000).then(r => {
+      const dias = new Set(r.map(x => x.data)); const d = new Date(); let n = 0;
+      const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+      if (!dias.has(iso(d))) d.setDate(d.getDate() - 1);
+      while (dias.has(iso(d))) { n++; d.setDate(d.getDate() - 1); }
+      setSequencia(n);
+    }).catch(() => {});
+  }, []);
   const isPremium = !!profile?.premium;
   useEffect(() => { base44.auth.me().then(setUser).catch(() => {}); }, []);
   const handleLogout = () => base44.auth.logout("/");
@@ -41,7 +52,7 @@ export default function Mais() {
         <div className="px-4 pb-4">
           <div className="flex items-start gap-3">
             <div className="w-16 h-16 -mt-8 flex-shrink-0 bg-zinc-800 rounded-full flex items-center justify-center border-4 border-zinc-900"><span className="text-emerald-600 font-bold text-2xl">{carregandoPerfil ? "" : nome[0]?.toUpperCase()}</span></div>
-            <div className="pt-2 min-w-0"><div className="font-bold text-zinc-50 text-lg flex items-center gap-2">{carregandoPerfil ? <span className="inline-block align-middle w-24 h-5 rounded-md bg-zinc-800 animate-pulse" /> : nome}{PLUS_ATIVO && isPremium && <span className="bg-gradient-to-r from-emerald-500 to-cyan-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">Plus</span>}</div><div className="text-sm text-zinc-400 truncate">{user?.email || t("membro_desde")}</div></div>
+            <div className="pt-2 min-w-0"><div className="font-bold text-zinc-50 text-lg flex items-center gap-2">{carregandoPerfil ? <span className="inline-block align-middle w-24 h-5 rounded-md bg-zinc-800 animate-pulse" /> : nome}{PLUS_ATIVO && isPremium && <span className="bg-gradient-to-r from-emerald-500 to-cyan-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">Plus</span>}</div><div className="text-sm text-zinc-400 truncate">{user?.email || t("membro_desde")}</div>{sequencia > 0 && <div className="flex items-center gap-1 text-xs font-semibold text-orange-400 mt-0.5"><Flame size={13} />{sequencia} {t(sequencia === 1 ? "sequencia_dia" : "sequencia_dias")}</div>}</div>
           </div>
         </div>
       </div>

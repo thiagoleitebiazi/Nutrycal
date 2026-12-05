@@ -16,10 +16,12 @@ function mapProduto(p, barcode, lang = "pt") {
     sodio: Math.round((n["sodium_100g"] ?? 0) * 1000),
     potassio: Math.round((n["potassium_100g"] ?? 0) * 1000),
     unidadeKey: "unidade_100g",
+    // Porção da embalagem em gramas (ou ml), quando o produto informa.
+    gramasPorcao: Number(p.serving_quantity) > 0 && (!p.serving_quantity_unit || /^(g|ml)$/i.test(p.serving_quantity_unit)) ? Math.round(Number(p.serving_quantity) * 10) / 10 : null,
   };
 }
 
-const CAMPOS_PRODUTO = ["product_name", "product_name_pt", "product_name_en", "product_name_es", "product_name_fr", "product_name_de", "generic_name", "brands", "nutriments"].join(",");
+const CAMPOS_PRODUTO = ["product_name", "product_name_pt", "product_name_en", "product_name_es", "product_name_fr", "product_name_de", "generic_name", "brands", "nutriments", "serving_quantity", "serving_quantity_unit", "serving_size"].join(",");
 
 // Retorna null se o código não existir na base. Se existir mas não tiver tabela
 // nutricional, retorna o produto com semNutricao: true (a tela abre o cadastro manual).

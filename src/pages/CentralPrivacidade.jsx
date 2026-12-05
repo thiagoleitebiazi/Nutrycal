@@ -5,12 +5,14 @@ import { base44 } from "@/api/base44Client";
 import { useToast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
 import { apiUrl } from "@/lib/api";
+import { exportarCSV } from "@/lib/exportarDados";
 import { PLUS_ATIVO } from "@/lib/plano";
 
 export default function CentralPrivacidade() {
   const navigate = useNavigate(); const { toast } = useToast(); const { t } = useTranslation();
   const [confirmando, setConfirmando] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
+  const [exportando, setExportando] = useState(false);
   const handleExcluir = async () => {
     setExcluindo(true);
     try {
@@ -26,6 +28,7 @@ export default function CentralPrivacidade() {
       <div className="flex-1 px-4 py-4 space-y-4 text-sm text-zinc-300">
         <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><h2 className="font-bold text-zinc-50 mb-1">{t("privacidade_guardamos_titulo")}</h2><p className="text-zinc-400">{t("privacidade_guardamos_texto")}</p></div>
         <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><h2 className="font-bold text-zinc-50 mb-1">{t("privacidade_pagamentos_titulo")}</h2><p className="text-zinc-400">{t("privacidade_pagamentos_texto")}</p></div>
+        <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><h2 className="font-bold text-zinc-50 mb-1">{t("exportar_titulo")}</h2><p className="text-zinc-400 mb-3">{t("exportar_texto")}</p><button onClick={async () => { setExportando(true); try { await exportarCSV(); } catch { toast({ title: t("erro_salvar") }); } finally { setExportando(false); } }} disabled={exportando} className="w-full border-2 border-emerald-600 text-emerald-400 font-bold py-3 rounded-full disabled:opacity-60">{exportando ? t("exportando") : t("exportar_botao")}</button></div>
         <div className="grid grid-cols-2 gap-2"><Link to="/privacidade" className="bg-zinc-900 rounded-xl p-3 text-center text-sm font-medium text-emerald-400">{t("privacidade_label")}</Link><Link to="/termos" className="bg-zinc-900 rounded-xl p-3 text-center text-sm font-medium text-emerald-400">{t("termos_label")}</Link></div>
         <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><h2 className="font-bold text-zinc-50 mb-1">{t("privacidade_excluir_titulo")}</h2><p className="text-zinc-400 mb-2">{t("privacidade_excluir_texto")}</p>{PLUS_ATIVO ? <p className="text-zinc-500 text-xs mb-3">{t("privacidade_assinatura_loja")}</p> : <div className="mb-3" />}
           {!confirmando ? (

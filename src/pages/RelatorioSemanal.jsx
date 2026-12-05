@@ -5,6 +5,7 @@ import { base44 } from "@/api/base44Client";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
 import { usaImperial, kgParaLb, unidadePeso, formatarNumero } from "@/lib/units";
 import moment from "moment";
+import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, ReferenceLine, Cell } from "recharts";
 
 export default function RelatorioSemanal() {
   const navigate = useNavigate(); const { t, lang } = useTranslation();
@@ -28,6 +29,7 @@ export default function RelatorioSemanal() {
   const mediaCal = diasComRegistro > 0 ? Math.round(totalCal / diasComRegistro) : 0;
   const totalExCal = exercicios.reduce((s,e) => s+(e.calorias_queimadas||0), 0);
   const metaCal = profile?.calorias_meta || 2350;
+  const porDia = Array.from({ length: 7 }, (_, i) => { const d = moment().subtract(6 - i, "days"); const ds = d.format("YYYY-MM-DD"); return { dia: d.format("dd"), kcal: diario.filter(r => r.data === ds).reduce((s, r) => s + (r.calorias || 0), 0) }; });
   const pesosNaSemana = pesos.filter(p => p.data >= moment().subtract(7,"days").format("YYYY-MM-DD"));
   const variacaoPesoKg = pesosNaSemana.length >= 2 ? (pesosNaSemana[pesosNaSemana.length-1].peso - pesosNaSemana[0].peso) : null;
   const variacaoPeso = variacaoPesoKg === null ? null : (imperial ? kgParaLb(variacaoPesoKg) : variacaoPesoKg);
@@ -36,6 +38,10 @@ export default function RelatorioSemanal() {
       <div className="flex items-center justify-between px-4 py-4 bg-zinc-900 border-b border-zinc-800"><button onClick={() => navigate("/mais")} className="text-zinc-300"><ArrowLeft size={24}/></button><h1 className="font-bold text-zinc-50 text-lg">{t("relatorio_semanal")}</h1><div className="w-6"/></div>
       <div className="flex-1 px-4 py-4 space-y-3">
         <p className="text-sm text-zinc-400 mb-1">{t("relatorio_ultimos_7_dias")}</p>
+        <div className="bg-zinc-900 rounded-xl p-4"><div className="text-sm text-zinc-400 mb-2">{t("relatorio_calorias_por_dia")}</div>
+          <ResponsiveContainer width="100%" height={150}><BarChart data={porDia} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}><XAxis dataKey="dia" tick={{ fontSize: 11, fill: "#a1a1aa" }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 10, fill: "#71717a" }} axisLine={false} tickLine={false} tickFormatter={v => formatarNumero(v, lang, 0)} /><ReferenceLine y={metaCal} stroke="#06b6d4" strokeDasharray="4 4" /><Bar dataKey="kcal" radius={[6, 6, 0, 0]}>{porDia.map((d, i) => <Cell key={i} fill={d.kcal > metaCal ? "#f87171" : "#10b981"} />)}</Bar></BarChart></ResponsiveContainer>
+          <p className="text-[11px] text-zinc-500 mt-1">{t("relatorio_linha_meta")}</p>
+        </div>
         <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><div className="text-sm text-zinc-400 mb-1">{t("relatorio_dias_com_registro")}</div><div className="text-2xl font-bold text-zinc-50">{diasComRegistro} / 7</div></div>
         <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><div className="text-sm text-zinc-400 mb-1">{t("relatorio_media_calorias")}</div><div className="text-2xl font-bold text-zinc-50">{formatarNumero(mediaCal, lang, 0)} <span className="text-sm font-normal text-zinc-500">/ {t("meta")} {formatarNumero(metaCal, lang, 0)}</span></div></div>
         <div className="bg-zinc-900 rounded-xl p-4 shadow-sm"><div className="text-sm text-zinc-400 mb-2">{t("relatorio_macros_semana")}</div><div className="flex justify-around text-center"><div><div className="font-bold text-zinc-50">{totalProt}g</div><div className="text-xs text-zinc-400">{t("proteinas")}</div></div><div><div className="font-bold text-zinc-50">{totalCarb}g</div><div className="text-xs text-zinc-400">{t("carboidratos")}</div></div><div><div className="font-bold text-zinc-50">{totalGord}g</div><div className="text-xs text-zinc-400">{t("gorduras")}</div></div></div></div>
