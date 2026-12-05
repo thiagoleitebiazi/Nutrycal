@@ -33,10 +33,10 @@ export default async function handler(req, res) {
       return;
     }
 
-    // Recurso do Premium: cada análise custa uma chamada paga à API da Anthropic.
+    // Recurso do Plus (só cobrado quando VITE_PLUS_ATIVO=true): cada análise custa uma chamada paga à API da Anthropic.
     const supabaseUsuario = createClient(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_ANON_KEY, { global: { headers: { Authorization: `Bearer ${token}` } } });
     const { data: perfil } = await supabaseUsuario.from("user_profiles").select("premium").eq("user_id", user.id).maybeSingle();
-    if (!perfil?.premium) {
+    if (process.env.VITE_PLUS_ATIVO === "true" && !perfil?.premium) {
       res.status(402).json({ error: "premium_necessario" });
       return;
     }

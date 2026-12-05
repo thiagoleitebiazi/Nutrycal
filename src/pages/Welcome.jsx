@@ -25,7 +25,7 @@ export default function Welcome() {
     { image: "https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=600&q=80",
       overlay: (<div className="absolute inset-4 bg-zinc-900/90 rounded-2xl p-4">
         <div className="flex items-center gap-2 mb-2"><div className="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center text-white text-xs font-bold">N</div>
-        <div><div className="text-emerald-600 font-bold text-sm">NutryCal</div><div className="text-xs text-zinc-400">Plus</div></div></div>
+        <div className="text-emerald-600 font-bold text-sm">NutryCal</div></div>
         <div className="text-lg font-bold text-zinc-100 mb-1">{t("saldo_dia")}</div>
         <div className="bg-zinc-950 rounded-xl p-3"><div className="text-sm font-semibold mb-1">{t("calorias")}</div>
         <div className="flex items-center gap-4"><div className="relative w-16 h-16">

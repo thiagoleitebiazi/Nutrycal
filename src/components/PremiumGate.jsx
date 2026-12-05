@@ -2,9 +2,16 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Sparkles } from "lucide-react";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
 import { usePremium } from "@/lib/usePremium";
+import { PLUS_ATIVO } from "@/lib/plano";
 
 // Envolve uma tela exclusiva do Premium. Quem não é assinante vê o convite.
-export default function PremiumGate({ children, tituloKey, descKey }) {
+export default function PremiumGate(props) {
+  // Plus desligado: recurso liberado para todos.
+  if (!PLUS_ATIVO) return props.children;
+  return <PortaoPlus {...props} />;
+}
+
+function PortaoPlus({ children, tituloKey, descKey }) {
   const { isPremium, loading } = usePremium();
   const navigate = useNavigate();
   const { t } = useTranslation();

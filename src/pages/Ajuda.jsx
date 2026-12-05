@@ -2,11 +2,12 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, ChevronDown, Mail } from "lucide-react";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
+import { PLUS_ATIVO } from "@/lib/plano";
 
 const FAQ_KEYS = [
   ["ajuda_p1", "ajuda_r1"],
   ["ajuda_p2", "ajuda_r2"],
-  ["ajuda_p3", "ajuda_r3"],
+  ...(PLUS_ATIVO ? [["ajuda_p3", "ajuda_r3"]] : []),
   ["ajuda_p4", "ajuda_r4"],
   ["ajuda_p5", "ajuda_r5"],
 ];

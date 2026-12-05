@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { usePerfil, nomeExibicao } from "@/lib/usePerfil";
 import { useToast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
+import { PLUS_ATIVO } from "@/lib/plano";
 
 const menuSections = [
   { sectionKey: "menu_secao_acompanhamento", items: [
@@ -40,12 +41,12 @@ export default function Mais() {
         <div className="px-4 pb-4">
           <div className="flex items-start gap-3">
             <div className="w-16 h-16 -mt-8 flex-shrink-0 bg-zinc-800 rounded-full flex items-center justify-center border-4 border-zinc-900"><span className="text-emerald-600 font-bold text-2xl">{carregandoPerfil ? "" : nome[0]?.toUpperCase()}</span></div>
-            <div className="pt-2 min-w-0"><div className="font-bold text-zinc-50 text-lg flex items-center gap-2">{carregandoPerfil ? <span className="inline-block align-middle w-24 h-5 rounded-md bg-zinc-800 animate-pulse" /> : nome}{isPremium && <span className="bg-gradient-to-r from-emerald-500 to-cyan-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">Plus</span>}</div><div className="text-sm text-zinc-400 truncate">{user?.email || t("membro_desde")}</div></div>
+            <div className="pt-2 min-w-0"><div className="font-bold text-zinc-50 text-lg flex items-center gap-2">{carregandoPerfil ? <span className="inline-block align-middle w-24 h-5 rounded-md bg-zinc-800 animate-pulse" /> : nome}{PLUS_ATIVO && isPremium && <span className="bg-gradient-to-r from-emerald-500 to-cyan-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">Plus</span>}</div><div className="text-sm text-zinc-400 truncate">{user?.email || t("membro_desde")}</div></div>
           </div>
         </div>
       </div>
 
-      {!isPremium && (
+      {PLUS_ATIVO && !isPremium && (
         <button onClick={() => navigate("/premium")} className="w-full flex items-center gap-3 mx-4 mt-4 p-4 rounded-2xl bg-gradient-to-r from-cyan-500/15 to-cyan-500/5 border border-cyan-500/30 text-left" style={{ width: "calc(100% - 2rem)" }}>
           <div className="w-10 h-10 rounded-full bg-cyan-400/20 flex items-center justify-center flex-shrink-0"><Sparkles size={20} className="text-cyan-400"/></div>
           <div className="flex-1"><div className="font-bold text-zinc-50 text-sm">{t("teste_premium_gratis")}</div></div>
@@ -61,7 +62,7 @@ export default function Mais() {
               <button key={item.key} onClick={() => handleMenuClick(item.key)} className={`w-full flex items-center gap-4 px-4 py-4 hover:bg-zinc-800 text-left ${i < section.items.length - 1 ? "border-b border-zinc-800" : ""}`}>
                 <item.icon size={20} className="text-zinc-400"/>
                 <div className="flex-1"><span className="font-medium text-zinc-100">{t(item.key)}</span>{item.subKey && <div className="text-xs text-zinc-500">{t(item.subKey)}</div>}</div>
-                {item.premium && !isPremium && <Sparkles size={16} className="text-cyan-400"/>}
+                {PLUS_ATIVO && item.premium && !isPremium && <Sparkles size={16} className="text-cyan-400"/>}
                 {item.badge && <span className="bg-emerald-600 text-white text-xs font-bold px-2 py-0.5 rounded">{t("novo_badge")}</span>}
                 <ChevronRight size={16} className="text-zinc-600"/>
               </button>

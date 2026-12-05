@@ -43,6 +43,7 @@ Lista completa em `.env.example`. Nunca commitar `.env*` (exceto `.env.example`)
 Em 2026-12-04, no ambiente Development da Vercel só existiam as do Supabase e do Stripe. Estas não estão configuradas em nenhum ambiente da Vercel, então as funções correspondentes não funcionam: `ANTHROPIC_API_KEY`, `FITBIT_*`, `GOOGLE_FIT_*`, `VITE_REVENUECAT_*`.
 
 ## Premium
+- **Hoje o Plus está oculto** (`VITE_PLUS_ATIVO` não definida → `PLUS_ATIVO = false` em `src/lib/plano.js`): nenhuma tela de assinatura aparece, `/premium` e `/checkout` redirecionam para o Início e todos os recursos ficam liberados, inclusive a foto no servidor. Para ligar: `VITE_PLUS_ATIVO=true` na Vercel e publicar de novo. Todo elemento novo de Plus deve respeitar essa chave.
 - Recursos Premium (telas envolvidas por `PremiumGate` em `src/App.jsx`): foto com IA (`/foto-alimento`, também checado no servidor em `api/analisar-foto.js`), código de barras (`/escanear`), metas personalizadas (`/metas`) e jejum (`/jejum`).
 - O status vem de `user_profiles.premium` (hook `src/lib/usePremium.js`). Só o servidor altera esse campo: Stripe via `api/stripe-webhook.js`, App Store/Google Play via `api/revenuecat-webhook.js`. A trava fica em `migration_seguranca_premium.sql`.
 - O app não tem anúncios. Não prometer "sem anúncios" enquanto não houver AdMob integrado.

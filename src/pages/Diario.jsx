@@ -23,7 +23,7 @@ export default function Diario() {
   const [meusAlimentos, setMeusAlimentos] = useState([]);
   const [salvarComoPersonalizado, setSalvarComoPersonalizado] = useState(true);
   const [novoEx, setNovoEx] = useState({ nome: "", tipo: "Cardio", duracao_minutos: "", calorias_queimadas: "" });
-  const [agua, setAgua] = useState(0); const [aguaRegistro, setAguaRegistro] = useState(null); const [aguaNoBanco, setAguaNoBanco] = useState(false); const [aguaDia, setAguaDia] = useState(null); const aguaPendente = useRef(false); const [showJejum, setShowJejum] = useState(true);
+  const [agua, setAgua] = useState(0); const [aguaRegistro, setAguaRegistro] = useState(null); const [aguaNoBanco, setAguaNoBanco] = useState(false); const [aguaDia, setAguaDia] = useState(null); const aguaPendente = useRef(false); const aguaRef = useRef({ copos: 0, registro: null, noBanco: false }); const filaAgua = useRef(Promise.resolve()); const [showJejum, setShowJejum] = useState(true);
   const [selecionado, setSelecionado] = useState(null); const [removendo, setRemovendo] = useState(false);
   const [nota, setNota] = useState(null); const [showNotas, setShowNotas] = useState(false); const [notaTexto, setNotaTexto] = useState(""); const [savingNota, setSavingNota] = useState(false);
   const { t, lang } = useTranslation(); const navigate = useNavigate(); const location = useLocation(); const { toast } = useToast();
@@ -136,19 +136,25 @@ export default function Diario() {
   // (migration_agua.sql não rodada), cai para o armazenamento do aparelho.
   const carregarAgua = async () => {
     const dia = today; setAguaDia(null);
-    try { const r = await base44.entities.RegistroAgua.filter({ data: today }); setAguaRegistro(r[0] || null); setAgua(r[0]?.copos || 0); setAguaNoBanco(true); }
-    catch { setAguaNoBanco(false); setAgua(Number(localStorage.getItem(`agua_${today}`) || 0)); }
+    try { const r = await base44.entities.RegistroAgua.filter({ data: today }); aguaRef.current = { copos: r[0]?.copos || 0, registro: r[0] || null, noBanco: true }; setAguaRegistro(r[0] || null); setAgua(r[0]?.copos || 0); setAguaNoBanco(true); }
+    catch { const copos = Number(localStorage.getItem(`agua_${today}`) || 0); aguaRef.current = { copos, registro: null, noBanco: false }; setAguaNoBanco(false); setAgua(copos); }
     setAguaDia(dia);
   };
-  const alterarAgua = async (delta) => {
-    const novo = Math.max(0, agua + delta); setAgua(novo);
-    if (aguaNoBanco) {
-      try {
-        if (aguaRegistro) await base44.entities.RegistroAgua.update(aguaRegistro.id, { copos: novo });
-        else setAguaRegistro(await base44.entities.RegistroAgua.create({ data: today, copos: novo }));
-      } catch { toast({ title: t("erro_salvar") }); carregarAgua(); return; }
-    } else localStorage.setItem(`agua_${today}`, novo);
+  // Toques seguidos são gravados um de cada vez, sempre com o valor mais recente:
+  // sem isso, dois toques rápidos criavam dois registros de água no mesmo dia.
+  const alterarAgua = (delta) => {
+    const estado = aguaRef.current;
+    const novo = Math.max(0, estado.copos + delta);
+    estado.copos = novo; setAgua(novo);
     if (delta > 0) toast({ title: t("agua_adicionada") });
+    if (!estado.noBanco) { localStorage.setItem(`agua_${today}`, novo); return; }
+    const dia = today;
+    filaAgua.current = filaAgua.current.then(async () => {
+      try {
+        if (estado.registro) await base44.entities.RegistroAgua.update(estado.registro.id, { copos: estado.copos });
+        else { estado.registro = await base44.entities.RegistroAgua.create({ data: dia, copos: estado.copos }); setAguaRegistro(estado.registro); }
+      } catch { toast({ title: t("erro_salvar") }); carregarAgua(); }
+    });
   };
   const handleAddAgua = () => alterarAgua(1);
   const handleSalvarNota = async () => {

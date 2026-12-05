@@ -40,6 +40,7 @@ import Amigos from './pages/Amigos';
 import AplicativosAparelhos from './pages/AplicativosAparelhos';
 import Termos from './pages/Termos';
 import Privacidade from './pages/Privacidade';
+import { PLUS_ATIVO } from "@/lib/plano";
 const FotoAlimento = lazy(() => import('./pages/FotoAlimento'));
 const EscanearCodigo = lazy(() => import('./pages/EscanearCodigo'));
 
@@ -80,8 +81,8 @@ const AuthenticatedApp = () => {
           <Route path="/mais" element={<Mais />} />
         </Route>
         <Route path="/nutricao" element={<Nutricao />} />
-        <Route path="/premium" element={<Premium />} />
-        <Route path="/checkout" element={<Checkout />} />
+        <Route path="/premium" element={PLUS_ATIVO ? <Premium /> : <Navigate to="/painel" replace />} />
+        <Route path="/checkout" element={PLUS_ATIVO ? <Checkout /> : <Navigate to="/painel" replace />} />
         <Route path="/metas" element={<PremiumGate tituloKey="feat_personalize_metas_t" descKey="feat_personalize_metas_d"><Metas /></PremiumGate>} />
         <Route path="/configuracoes" element={<Configuracoes />} />
         <Route path="/central-privacidade" element={<CentralPrivacidade />} />

@@ -8,6 +8,7 @@ import moment from "moment";
 import Logo from "@/components/Logo";
 import { usePerfil, nomeExibicao } from "@/lib/usePerfil";
 import { usaImperial, kgParaLb, formatarNumero } from "@/lib/units";
+import { PLUS_ATIVO } from "@/lib/plano";
 
 const ATALHOS = [
   { key: "add_registrar_alimento", icon: Search, to: "/diario", abrir: "alimento" },
@@ -121,7 +122,7 @@ export default function Painel() {
         ) : <p className="text-xs text-zinc-500">{t("sem_peso_tendencia")}</p>}
       </button>
 
-      {!isPremium && (
+      {PLUS_ATIVO && !isPremium && (
         <button onClick={() => navigate("/premium")} className="w-full flex items-center gap-3 rounded-2xl p-4 border border-cyan-500/30 bg-gradient-to-r from-emerald-500/10 to-cyan-500/10 text-left">
           <Sparkles size={20} className="text-cyan-400" />
           <span className="flex-1 text-sm font-semibold text-zinc-100">{t("plus_cta_curto")}</span>
