@@ -9,6 +9,7 @@ import { useTranslation } from "@/lib/i18n/LanguageContext";
 import { usaImperial, kgParaLb, lbParaKg, cmParaFtIn, ftInParaCm } from "@/lib/units";
 import { isPushSupported, getPushStatus, subscribeToPush, unsubscribeFromPush } from "@/lib/pushNotifications";
 import { Bell } from "lucide-react";
+import LembretesConfig from "@/components/LembretesConfig";
 import { apiUrl } from "@/lib/api";
 
 const ATIVIDADE_OPTIONS = [
@@ -105,6 +106,7 @@ export default function Configuracoes() {
             )}
           </div>
         )}
+        <LembretesConfig notificacoesAtivas={pushStatus === "subscribed"} />
 
         <Link to="/central-privacidade" className="w-full flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 mt-2"><span className="text-sm font-medium text-zinc-100">{t("central_privacidade")}</span><ChevronRight size={18} className="text-zinc-500"/></Link>
       </div>

@@ -154,9 +154,69 @@ async function jobHealthSync(supabaseAdmin) {
   return { sincronizados, removidos, erros, total: (conexoes || []).length };
 }
 
+// ---- Lembretes personalizados (tabela lembretes, migration_fase2.sql) ----
+// Disparado de hora em hora (GitHub Actions: .github/workflows/lembretes.yml).
+// Envia no fuso de cada pessoa, nos dias escolhidos, uma vez por hora no máximo,
+// e não lembra de uma refeição/pesagem que já foi registrada naquele dia.
+const REFEICAO_DO_LEMBRETE = { cafe: "Café da manhã", almoco: "Almoço", jantar: "Jantar", lanche: "Lanches" };
+const MENSAGENS = {
+  cafe: { pt: "Bom dia! Que tal registrar o café da manhã?", en: "Good morning! Log your breakfast?", es: "¡Buenos días! ¿Registras el desayuno?", fr: "Bonjour ! On note le petit-déjeuner ?", de: "Guten Morgen! Frühstück erfassen?" },
+  almoco: { pt: "Hora do almoço: registre o que está no prato.", en: "Lunch time: log what's on your plate.", es: "Hora del almuerzo: registra tu plato.", fr: "C'est l'heure du déjeuner : notez votre assiette.", de: "Mittagszeit: erfasse, was auf dem Teller ist." },
+  lanche: { pt: "Lanchou? Registre para manter o saldo do dia em dia.", en: "Had a snack? Log it to keep your day on track.", es: "¿Merendaste? Regístralo.", fr: "Une collation ? Notez-la.", de: "Snack gegessen? Erfasse ihn." },
+  jantar: { pt: "Não esqueça de registrar o jantar.", en: "Don't forget to log dinner.", es: "No olvides registrar la cena.", fr: "N'oubliez pas de noter le dîner.", de: "Vergiss nicht, das Abendessen zu erfassen." },
+  agua: { pt: "Pausa para um copo de água?", en: "Time for a glass of water?", es: "¿Un vaso de agua?", fr: "Un verre d'eau ?", de: "Zeit für ein Glas Wasser?" },
+  pesagem: { pt: "Dia de pesagem: registre seu peso.", en: "Weigh-in day: log your weight.", es: "Día de pesaje: registra tu peso.", fr: "Jour de pesée : notez votre poids.", de: "Wiegetag: erfasse dein Gewicht." },
+};
+const URL_DO_LEMBRETE = { pesagem: "/progresso", agua: "/diario" };
+const DIAS_SEMANA = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function horaLocal(fuso, agora) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: fuso, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false, weekday: "short" }).formatToParts(agora).map(x => [x.type, x.value]));
+  return { data: `${p.year}-${p.month}-${p.day}`, hora: Number(p.hour) % 24, dia: DIAS_SEMANA.indexOf(p.weekday) };
+}
+
+export async function jobLembretes(supabaseAdmin, agoraTeste) {
+  const { data: lembretes, error } = await supabaseAdmin.from("lembretes").select("*").eq("ativo", true);
+  if (error && (error.code === "PGRST205" || error.code === "42P01")) return { enviados: 0, motivo: "tabela lembretes não existe" };
+  if (error) throw error;
+  webpush.setVapidDetails("mailto:thiagoleitebiazi@gmail.com", process.env.VITE_VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
+  const agora = agoraTeste || new Date();
+  let enviados = 0, pulados = 0; const expirados = [];
+  for (const l of lembretes || []) {
+    try {
+      const local = horaLocal(l.fuso || "America/Sao_Paulo", agora);
+      if (local.hora !== l.hora || !String(l.dias || "").includes(String(local.dia))) continue;
+      const marca = `${local.data} ${local.hora}`;
+      if (l.ultimo_envio === marca) continue;
+      let jaFeito = false;
+      if (REFEICAO_DO_LEMBRETE[l.tipo]) {
+        const { data } = await supabaseAdmin.from("diario_alimentar").select("id").eq("user_id", l.user_id).eq("data", local.data).eq("refeicao", REFEICAO_DO_LEMBRETE[l.tipo]).limit(1);
+        jaFeito = !!data?.length;
+      } else if (l.tipo === "pesagem") {
+        const { data } = await supabaseAdmin.from("registro_peso").select("id").eq("user_id", l.user_id).eq("data", local.data).limit(1);
+        jaFeito = !!data?.length;
+      }
+      await supabaseAdmin.from("lembretes").update({ ultimo_envio: marca }).eq("id", l.id);
+      if (jaFeito) { pulados++; continue; }
+      const { data: subs } = await supabaseAdmin.from("push_subscriptions").select("*").eq("user_id", l.user_id);
+      const textos = MENSAGENS[l.tipo] || MENSAGENS.agua;
+      const payload = JSON.stringify({ title: "NutryCal", body: textos[l.idioma] || textos.pt, url: URL_DO_LEMBRETE[l.tipo] || "/diario" });
+      for (const sub of subs || []) {
+        try { await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload); enviados++; }
+        catch (err) { if (err.statusCode === 404 || err.statusCode === 410) expirados.push(sub.endpoint); }
+      }
+    } catch (err) { console.error("lembrete", l.id, err.message); }
+  }
+  if (expirados.length) await supabaseAdmin.from("push_subscriptions").delete().in("endpoint", expirados);
+  return { enviados, pulados, removidos: expirados.length, ativos: (lembretes || []).length };
+}
+
 export default async function handler(req, res) {
   const authHeader = req.headers.authorization || "";
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  // O disparo de hora em hora dos lembretes usa um token próprio (LEMBRETES_TOKEN),
+  // aceito só para job=lembretes; os outros jobs exigem o CRON_SECRET da Vercel.
+  const tokenLembretes = req.query.job === "lembretes" && process.env.LEMBRETES_TOKEN && authHeader === `Bearer ${process.env.LEMBRETES_TOKEN}`;
+  if (!tokenLembretes && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     res.status(401).json({ error: "Não autorizado." });
     return;
   }
@@ -165,6 +225,11 @@ export default async function handler(req, res) {
   const job = req.query.job;
 
   try {
+    if (job === "lembretes") {
+      const resultado = await jobLembretes(supabaseAdmin);
+      res.status(200).json({ ok: true, ...resultado });
+      return;
+    }
     if (job === "health-sync") {
       const resultado = await jobHealthSync(supabaseAdmin);
       res.status(200).json({ ok: true, ...resultado });

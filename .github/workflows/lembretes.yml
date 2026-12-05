@@ -1,0 +1,23 @@
+# Dispara os lembretes personalizados de hora em hora.
+# O plano gratuito da Vercel só permite cron uma vez por dia, então quem chama
+# /api/cron?job=lembretes é o GitHub Actions. Precisa do segredo LEMBRETES_TOKEN
+# (Settings → Secrets and variables → Actions) com o mesmo valor da variável
+# LEMBRETES_TOKEN na Vercel.
+name: Lembretes
+
+on:
+  schedule:
+    - cron: "2 * * * *"
+  workflow_dispatch:
+
+jobs:
+  disparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Chamar o job de lembretes
+        env:
+          LEMBRETES_TOKEN: ${{ secrets.LEMBRETES_TOKEN }}
+        run: |
+          if [ -z "$LEMBRETES_TOKEN" ]; then echo "Segredo LEMBRETES_TOKEN não configurado"; exit 1; fi
+          curl -fsS --max-time 60 -H "Authorization: Bearer $LEMBRETES_TOKEN" "https://nutrycal.vercel.app/api/cron?job=lembretes"

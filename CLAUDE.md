@@ -57,6 +57,7 @@ Em 2026-12-04, no ambiente Development da Vercel só existiam as do Supabase e d
 - `migration_seguranca_premium.sql`: trava do campo premium (não dá para conferir com a chave pública).
 - `migration_conexoes_saude.sql`: as tabelas `conexoes_saude` e `oauth_state` não existem em produção; sem elas o Fitbit fica "Em breve".
 - `migration_agua.sql`: a tabela `registro_agua` não existe; até rodar, a água fica no aparelho (fallback em `Diario.jsx`).
+- `migration_fase2.sql`: tabelas `registro_medidas`, `fotos_evolucao` (+ bucket privado `fotos-evolucao` no Storage) e `lembretes`. Até rodar, medidas e horários de lembretes ficam no aparelho (`src/lib/entidade.js`), fotos ficam no IndexedDB (`src/lib/fotosEvolucao.js`) e os lembretes não são enviados.
 - `migration_diario_porcoes.sql`: colunas `quantidade`/`unidade`/`base` (diário), `series`/`repeticoes`/`carga_kg` (exercício) e `meta_agua` (perfil). Até rodar, `src/lib/registros.js` grava sem elas (PGRST204 → repete sem as colunas) e a meta de água fica no aparelho.
 - Auth em produção: `mailer_autoconfirm = true` (cadastro entra direto, sem confirmar e-mail).
 
@@ -64,7 +65,7 @@ Em 2026-12-04, no ambiente Development da Vercel só existiam as do Supabase e d
 Não há suíte no repositório. As verificações foram feitas com Playwright contra `vite` local e um Supabase simulado em memória (nada toca produção).
 
 ## Paridade de funcionalidades com o MyFitnessPal
-Funcionalidades equivalentes são permitidas; a expressão segue o prompt de identidade própria. Etapa 1 feita (porções em g/porção com base recalculável em `src/lib/porcoes.js`, editar registro, copiar de ontem, adição rápida, frequentes, projeção de peso, banco de exercícios por MET em `src/lib/exercicios.js`, musculação, sequência, metas em %, meta de água, gráfico semanal, exportar CSV). Próximas: medidas corporais e fotos de evolução, planejador de refeições, feed/mensagens, importar receita por link, Saúde/Health Connect.
+Funcionalidades equivalentes são permitidas; a expressão segue o prompt de identidade própria. Etapa 1 feita (porções em g/porção com base recalculável em `src/lib/porcoes.js`, editar registro, copiar de ontem, adição rápida, frequentes, projeção de peso, banco de exercícios por MET em `src/lib/exercicios.js`, musculação, sequência, metas em %, meta de água, gráfico semanal, exportar CSV). Etapa 2 feita: medidas corporais e fotos de evolução (abas em Evolução) e lembretes com horário (Configurações; enviados por `api/cron.js?job=lembretes`, disparado de hora em hora por `.github/workflows/lembretes.yml` com o segredo `LEMBRETES_TOKEN`). Próximas: planejador de refeições, feed/mensagens, importar receita por link, Saúde/Health Connect.
 
 ## Observações
 - Google Fit foi removido: o Google desligou a API do Google Fit. A única integração de saúde é o Fitbit.
