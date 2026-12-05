@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { X, Search, Sparkles } from "lucide-react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
@@ -23,7 +23,7 @@ export default function Diario() {
   const [meusAlimentos, setMeusAlimentos] = useState([]);
   const [salvarComoPersonalizado, setSalvarComoPersonalizado] = useState(true);
   const [novoEx, setNovoEx] = useState({ nome: "", tipo: "Cardio", duracao_minutos: "", calorias_queimadas: "" });
-  const [agua, setAgua] = useState(0); const [aguaRegistro, setAguaRegistro] = useState(null); const [aguaNoBanco, setAguaNoBanco] = useState(false); const [showJejum, setShowJejum] = useState(true);
+  const [agua, setAgua] = useState(0); const [aguaRegistro, setAguaRegistro] = useState(null); const [aguaNoBanco, setAguaNoBanco] = useState(false); const [aguaDia, setAguaDia] = useState(null); const aguaPendente = useRef(false); const [showJejum, setShowJejum] = useState(true);
   const [selecionado, setSelecionado] = useState(null); const [removendo, setRemovendo] = useState(false);
   const [nota, setNota] = useState(null); const [showNotas, setShowNotas] = useState(false); const [notaTexto, setNotaTexto] = useState(""); const [savingNota, setSavingNota] = useState(false);
   const { t, lang } = useTranslation(); const navigate = useNavigate(); const location = useLocation(); const { toast } = useToast();
@@ -41,17 +41,37 @@ export default function Diario() {
     base44.entities.UserProfile.filter({}).then(r => r.length > 0 && setProfile(r[0])).catch(() => {});
     base44.entities.NotaDiaria.filter({ data: today }).then(r => { const n = r[0] || null; setNota(n); setNotaTexto(n?.texto || ""); }).catch(() => {});
   }, [today]);
+  // Ações vindas de fora da tela: menu "+", atalhos do Início, leitor de código de barras,
+  // foto e receitas. Sempre registram no dia de hoje.
   useEffect(() => {
     const escaneado = location.state?.alimentoEscaneado;
-    if (!escaneado) return;
+    const abrir = location.state?.abrir;
+    if (!escaneado && !abrir) return;
+    if (!date.isSame(moment(), "day")) setDate(moment());
     const hora = moment().hour();
     const refeicaoPadrao = hora >= 5 && hora < 11 ? REFEICOES[0] : hora >= 11 && hora < 15 ? REFEICOES[1] : hora >= 18 && hora < 22 ? REFEICOES[2] : REFEICOES[3];
+    navigate(location.pathname, { replace: true, state: {} });
+    if (abrir === "alimento") { fecharModalAdd(); setShowAddEx(false); setShowAdd(refeicaoPadrao); return; }
+    if (abrir === "exercicio") { setShowAdd(null); setShowAddEx(true); return; }
+    if (abrir === "agua") { aguaPendente.current = true; if (aguaDia === today && date.isSame(moment(), "day")) { aguaPendente.current = false; alterarAgua(1); } return; }
+    if (escaneado.semNutricao) {
+      // Produto achado, mas sem tabela nutricional: abre o cadastro manual já com o nome.
+      setAlimentoBase(null); setModoManual(true);
+      setNovoAlimento({ alimento: escaneado.nome || "", calorias: "", proteinas: "", carboidratos: "", gorduras: "" });
+      setShowAdd(refeicaoPadrao);
+      return;
+    }
     setAlimentoBase({ nome: escaneado.nome || "Alimento", calorias: Number(escaneado.calorias) || 0, proteinas: Number(escaneado.proteinas) || 0, carboidratos: Number(escaneado.carboidratos) || 0, gorduras: Number(escaneado.gorduras) || 0, unidadeKey: escaneado.unidadeKey || "unidade_100g", ...extrairExtras(escaneado) });
     setQuantidade("1");
     setShowAdd(refeicaoPadrao);
-    navigate(location.pathname, { replace: true, state: {} });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
+  // "+1 copo" pedido de fora só é aplicado depois de carregar a água do dia,
+  // para não gravar em cima de um valor ainda não lido.
+  useEffect(() => {
+    if (aguaDia === today && aguaPendente.current && date.isSame(moment(), "day")) { aguaPendente.current = false; alterarAgua(1); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aguaDia, today]);
   useEffect(() => {
     if (!showAdd || alimentoBase) return;
     base44.entities.DiarioAlimentar.filter({}, "-created_date", 60).then(r => {
@@ -115,8 +135,10 @@ export default function Diario() {
   // Água: vai para a tabela registro_agua. Se ela ainda não existir no banco
   // (migration_agua.sql não rodada), cai para o armazenamento do aparelho.
   const carregarAgua = async () => {
+    const dia = today; setAguaDia(null);
     try { const r = await base44.entities.RegistroAgua.filter({ data: today }); setAguaRegistro(r[0] || null); setAgua(r[0]?.copos || 0); setAguaNoBanco(true); }
     catch { setAguaNoBanco(false); setAgua(Number(localStorage.getItem(`agua_${today}`) || 0)); }
+    setAguaDia(dia);
   };
   const alterarAgua = async (delta) => {
     const novo = Math.max(0, agua + delta); setAgua(novo);

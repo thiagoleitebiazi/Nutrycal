@@ -10,10 +10,10 @@ import { usePerfil, nomeExibicao } from "@/lib/usePerfil";
 import { usaImperial, kgParaLb, formatarNumero } from "@/lib/units";
 
 const ATALHOS = [
-  { key: "add_registrar_alimento", icon: Search, to: "/diario" },
-  { key: "add_agua", icon: GlassWater, to: "/diario" },
-  { key: "add_peso", icon: Scale, to: "/progresso" },
-  { key: "add_exercicio", icon: Dumbbell, to: "/diario" },
+  { key: "add_registrar_alimento", icon: Search, to: "/diario", abrir: "alimento" },
+  { key: "add_agua", icon: GlassWater, to: "/diario", abrir: "agua" },
+  { key: "add_peso", icon: Scale, to: "/progresso", abrir: "peso" },
+  { key: "add_exercicio", icon: Dumbbell, to: "/diario", abrir: "exercicio" },
 ];
 
 function BarraMacro({ nome, valor, meta, cor }) {
@@ -97,7 +97,7 @@ export default function Painel() {
         <p className="text-sm font-bold text-zinc-50 mb-2">{t("registrar_agora")}</p>
         <div className="grid grid-cols-4 gap-2">
           {ATALHOS.map(a => (
-            <button key={a.key} onClick={() => navigate(a.to)} className="flex flex-col items-center gap-1.5 py-3 rounded-2xl bg-zinc-900">
+            <button key={a.key} onClick={() => navigate(a.to, { state: { abrir: a.abrir } })} className="flex flex-col items-center gap-1.5 py-3 rounded-2xl bg-zinc-900">
               <a.icon size={20} className="text-emerald-400" />
               <span className="text-[11px] text-zinc-300 text-center leading-tight px-1">{t(a.key)}</span>
             </button>

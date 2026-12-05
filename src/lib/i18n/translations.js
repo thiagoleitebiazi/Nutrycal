@@ -579,4 +579,6 @@ export const translations = {
   amigos_confirmar_remover: { pt: "Desfazer esta amizade?", en: "Remove this friend?", es: "¿Eliminar a este amigo?", fr: "Retirer cet ami ?", de: "Diese Freundschaft beenden?" },
   amigos_pedido_ja_existe: { pt: "Já existe um pedido ou amizade com essa pessoa.", en: "There's already a request or friendship with this person.", es: "Ya existe una solicitud o amistad con esta persona.", fr: "Une demande ou une amitié existe déjà avec cette personne.", de: "Es gibt bereits eine Anfrage oder Freundschaft mit dieser Person." },
   saude_em_breve: { pt: "Integração ainda não disponível", en: "Integration not available yet", es: "Integración aún no disponible", fr: "Intégration pas encore disponible", de: "Integration noch nicht verfügbar" },
+  scan_digitar_codigo: { pt: "Ou digite o código", en: "Or type the code", es: "O escribe el código", fr: "Ou saisissez le code", de: "Oder Code eingeben" },
+  scan_buscar: { pt: "Buscar", en: "Search", es: "Buscar", fr: "Chercher", de: "Suchen" },
 };

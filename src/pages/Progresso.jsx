@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Plus, Trash2 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import PlusBanner from "@/components/PlusBanner";
 import { LineChart, Line, XAxis, YAxis, ResponsiveContainer, ReferenceLine } from "recharts";
 import moment from "moment";
@@ -10,7 +10,13 @@ import { usaImperial, kgParaLb, lbParaKg, unidadePeso, formatarNumero } from "@/
 import { formatoDiaSemanaMesAno } from "@/lib/dateFormats";
 export default function Progresso() {
   const [pesos, setPesos] = useState([]); const [profile, setProfile] = useState(null); const [periodo, setPeriodo] = useState(7); const [showAddPeso, setShowAddPeso] = useState(false); const [novoPeso, setNovoPeso] = useState("");
-  const { t, lang } = useTranslation(); const navigate = useNavigate();
+  const { t, lang } = useTranslation(); const navigate = useNavigate(); const location = useLocation();
+  useEffect(() => {
+    if (location.state?.abrir !== "peso") return;
+    setShowAddPeso(true);
+    navigate(location.pathname, { replace: true, state: {} });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state]);
   const imperial = usaImperial(lang); const unidade = unidadePeso(lang);
   const exibirPeso = kg => imperial ? kgParaLb(kg) : kg;
   const PERIODOS = [

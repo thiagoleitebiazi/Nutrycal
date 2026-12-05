@@ -3,12 +3,12 @@ import { Search, ScanBarcode, Camera, GlassWater, Scale, Dumbbell, X } from "luc
 import { useTranslation } from "@/lib/i18n/LanguageContext";
 
 const ACOES = [
-  { key: "add_registrar_alimento", icon: Search, to: "/diario", cor: "bg-emerald-500/15 text-emerald-400" },
+  { key: "add_registrar_alimento", icon: Search, to: "/diario", abrir: "alimento", cor: "bg-emerald-500/15 text-emerald-400" },
   { key: "add_codigo_barras", icon: ScanBarcode, to: "/escanear", cor: "bg-cyan-500/15 text-cyan-400" },
   { key: "add_foto", icon: Camera, to: "/foto-alimento", cor: "bg-violet-500/15 text-violet-400" },
-  { key: "add_agua", icon: GlassWater, to: "/diario", cor: "bg-sky-500/15 text-sky-400" },
-  { key: "add_peso", icon: Scale, to: "/progresso", cor: "bg-lime-500/15 text-lime-400" },
-  { key: "add_exercicio", icon: Dumbbell, to: "/diario", cor: "bg-orange-500/15 text-orange-400" },
+  { key: "add_agua", icon: GlassWater, to: "/diario", abrir: "agua", cor: "bg-sky-500/15 text-sky-400" },
+  { key: "add_peso", icon: Scale, to: "/progresso", abrir: "peso", cor: "bg-lime-500/15 text-lime-400" },
+  { key: "add_exercicio", icon: Dumbbell, to: "/diario", abrir: "exercicio", cor: "bg-orange-500/15 text-orange-400" },
 ];
 
 export default function AddModal({ onClose }) {
@@ -23,7 +23,7 @@ export default function AddModal({ onClose }) {
         </div>
         <div className="grid grid-cols-2 gap-2">
           {ACOES.map(a => (
-            <button key={a.key} onClick={() => { onClose(); navigate(a.to); }} className="flex items-center gap-3 p-3 rounded-2xl bg-zinc-950 text-left">
+            <button key={a.key} onClick={() => { onClose(); navigate(a.to, a.abrir ? { state: { abrir: a.abrir } } : undefined); }} className="flex items-center gap-3 p-3 rounded-2xl bg-zinc-950 text-left">
               <span className={`w-10 h-10 rounded-xl flex items-center justify-center ${a.cor}`}><a.icon size={20} /></span>
               <span className="text-sm font-medium text-zinc-100">{t(a.key)}</span>
             </button>
