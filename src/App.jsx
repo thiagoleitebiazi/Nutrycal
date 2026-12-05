@@ -39,6 +39,7 @@ import CriarReceita from './pages/CriarReceita';
 import Amigos from './pages/Amigos';
 import AplicativosAparelhos from './pages/AplicativosAparelhos';
 import Termos from './pages/Termos';
+import Planejador from './pages/Planejador';
 import Privacidade from './pages/Privacidade';
 import { PLUS_ATIVO } from "@/lib/plano";
 const FotoAlimento = lazy(() => import('./pages/FotoAlimento'));
@@ -92,6 +93,7 @@ const AuthenticatedApp = () => {
         <Route path="/sono" element={<Sono />} />
         <Route path="/glicose" element={<Glicose />} />
         <Route path="/receitas" element={<Receitas />} />
+        <Route path="/planejador" element={<Planejador />} />
         <Route path="/meus-alimentos" element={<MeusAlimentos />} />
         <Route path="/criar-receita" element={<CriarReceita />} />
         <Route path="/amigos" element={<Amigos />} />

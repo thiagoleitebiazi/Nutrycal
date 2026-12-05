@@ -14,6 +14,7 @@ import { formatoDiaMes } from "@/lib/dateFormats";
 import { descreverPorcao } from "@/lib/porcoes";
 import { copiarAlimentos } from "@/lib/registros";
 import { projetarPeso } from "@/lib/calorias";
+import { publicar, SocialIndisponivel } from "@/lib/social";
 
 const META_AGUA_PADRAO = 8;
 
@@ -110,6 +111,13 @@ export default function Diario() {
     } catch { toast({ title: t("erro_salvar_nota") }); } finally { setSavingNota(false); }
   };
 
+  const [compartilhar, setCompartilhar] = useState(false);
+  const fecharConcluir = async () => {
+    setConcluir(false);
+    if (!compartilhar || totalCal === 0) return;
+    try { await publicar({ tipo: "dia_concluido", dados: { kcal: totalCal, meta: metaCal, data: today } }); toast({ title: t("compartilhado_feed") }); }
+    catch (e) { toast({ title: e instanceof SocialIndisponivel ? t("social_em_breve_titulo") : t("erro_salvar") }); }
+  };
   const abrirConcluir = () => {
     setConcluir(true);
     base44.entities.RegistroPeso.filter({}, "-data", 1).then(r => setUltimoPeso(r[0]?.peso ?? null)).catch(() => {});
@@ -197,7 +205,8 @@ export default function Diario() {
           <p className="text-3xl font-extrabold text-zinc-50 mb-1">{fmt(exibirPeso(projecao))} {imperial ? "lb" : "kg"}</p>
           <p className="text-xs text-zinc-500 mb-5">{t("projecao_nota")}</p>
         </>) : <p className="text-sm text-zinc-400 mb-5">{t("projecao_sem_peso")}</p>}
-        <button onClick={() => setConcluir(false)} className="w-full bg-emerald-600 text-white font-bold py-3 rounded-full">{t("entendi")}</button>
+        {totalCal > 0 && <label className="flex items-center justify-center gap-2 text-sm text-zinc-300 mb-4"><input type="checkbox" checked={compartilhar} onChange={e => setCompartilhar(e.target.checked)} className="w-4 h-4 accent-emerald-600" />{t("compartilhar_com_amigos")}</label>}
+        <button onClick={fecharConcluir} className="w-full bg-emerald-600 text-white font-bold py-3 rounded-full">{t("entendi")}</button>
       </div></div>)}
     </div>
   );

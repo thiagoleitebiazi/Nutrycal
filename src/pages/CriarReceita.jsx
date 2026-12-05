@@ -6,12 +6,15 @@ import { useToast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
 import { buscarProdutosPorNome } from "@/lib/openFoodFacts";
 import { buscarAlimentosBrasileiros } from "@/lib/alimentosBrasileiros";
+import { apiUrl } from "@/lib/api";
+import { nomeIngrediente } from "@/lib/ingredientes";
 
 const NUTRIENTES_EXTRA = ["fibra", "acucar", "gordura_saturada", "colesterol", "sodio", "potassio"];
 
 export default function CriarReceita() {
   const navigate = useNavigate(); const { toast } = useToast(); const { t, lang } = useTranslation();
   const [nomeReceita, setNomeReceita] = useState("");
+  const [porcoes, setPorcoes] = useState("1"); const [linkReceita, setLinkReceita] = useState(""); const [importando, setImportando] = useState(false); const [importada, setImportada] = useState(null);
   const [ingredientes, setIngredientes] = useState([]);
   const [showPicker, setShowPicker] = useState(false);
   const [alimentoBase, setAlimentoBase] = useState(null);
@@ -67,11 +70,34 @@ export default function CriarReceita() {
     return acc;
   }, { calorias: 0, proteinas: 0, carboidratos: 0, gorduras: 0 });
 
+  // Importar receita de um site (schema.org Recipe) via /api/search-food?receita_url=
+  const importar = async () => {
+    if (!/^https?:\/\//i.test(linkReceita.trim())) { toast({ title: t("receita_link_invalido") }); return; }
+    setImportando(true);
+    try {
+      const token = await base44.auth.getAccessToken();
+      const r = await fetch(apiUrl(`/api/search-food?receita_url=${encodeURIComponent(linkReceita.trim())}`), { headers: { Authorization: `Bearer ${token}` } });
+      const j = await r.json();
+      if (!r.ok) { toast({ title: t(j.error === "receita_nao_encontrada" ? "receita_nao_encontrada" : "receita_link_invalido") }); return; }
+      setImportada(j); if (j.nome) setNomeReceita(j.nome); if (j.porcoes) setPorcoes(String(j.porcoes));
+    } catch { toast({ title: t("receita_link_invalido") }); } finally { setImportando(false); }
+  };
+  const salvarComValoresDoSite = async () => {
+    if (!importada?.nutricao) return;
+    setSaving(true);
+    try { await base44.entities.AlimentoPersonalizado.create({ nome: (nomeReceita || importada.nome || "Receita").trim(), ...importada.nutricao }); toast({ title: t("receita_salva_toast") }); navigate("/meus-alimentos"); }
+    catch { toast({ title: t("erro_salvar") }); } finally { setSaving(false); }
+  };
+  const nomeDoIngrediente = s => nomeIngrediente(s);
+  const buscarIngrediente = s => { setBuscaQuery(nomeDoIngrediente(s)); setShowPicker(true); };
+
   const handleSalvar = async () => {
     if (!nomeReceita.trim() || ingredientes.length === 0) { toast({ title: t("receita_precisa_nome_ingrediente") }); return; }
+    const n = Math.max(1, Number(porcoes) || 1);
+    const porPorcao = Object.fromEntries(Object.entries(total).map(([k, v]) => [k, k === "calorias" ? Math.round(v / n) : Math.round((v / n) * 10) / 10]));
     setSaving(true);
     try {
-      await base44.entities.AlimentoPersonalizado.create({ nome: nomeReceita.trim(), ...total });
+      await base44.entities.AlimentoPersonalizado.create({ nome: nomeReceita.trim(), ...porPorcao });
       toast({ title: t("receita_salva_toast") });
       navigate("/meus-alimentos");
     } catch { toast({ title: t("erro_salvar") }); } finally { setSaving(false); }
@@ -81,7 +107,16 @@ export default function CriarReceita() {
     <div className="min-h-screen bg-zinc-950 flex flex-col max-w-sm mx-auto">
       <div className="flex items-center justify-between px-4 py-4 bg-zinc-900 border-b border-zinc-800"><button onClick={() => navigate("/meus-alimentos")} className="text-zinc-300"><ArrowLeft size={24}/></button><h1 className="font-bold text-zinc-50 text-lg">{t("criar_receita_titulo")}</h1><div className="w-6"/></div>
       <div className="flex-1 px-4 py-4 space-y-4">
+        <div className="rounded-2xl bg-zinc-900 p-3">
+          <p className="text-sm font-semibold text-zinc-100 mb-2">{t("importar_receita")}</p>
+          <div className="flex gap-2"><input type="url" inputMode="url" placeholder="https://..." value={linkReceita} onChange={e => setLinkReceita(e.target.value)} className="flex-1 min-w-0 bg-zinc-950 text-zinc-50 placeholder:text-zinc-500 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" /><button onClick={importar} disabled={importando || !linkReceita.trim()} className="bg-emerald-600 text-white text-sm font-bold px-4 rounded-xl disabled:opacity-40">{importando ? "…" : t("importar")}</button></div>
+          {importada && (<div className="mt-3 space-y-2">
+            {importada.nutricao && <div className="rounded-xl bg-zinc-950 p-3"><p className="text-xs text-zinc-400 mb-1">{t("receita_site_informa")}</p><p className="text-sm text-zinc-100 font-semibold">{importada.nutricao.calorias} kcal · P {importada.nutricao.proteinas} g · C {importada.nutricao.carboidratos} g · G {importada.nutricao.gorduras} g {t("por_porcao")}</p><button onClick={salvarComValoresDoSite} disabled={saving} className="mt-2 w-full border border-emerald-600 text-emerald-400 text-sm font-bold py-2 rounded-full disabled:opacity-50">{t("salvar_com_valores_site")}</button></div>}
+            {importada.ingredientes?.length > 0 && <div><p className="text-xs text-zinc-400 mb-1">{t("receita_toque_ingrediente")}</p><div className="flex flex-wrap gap-1.5">{importada.ingredientes.map((ing, i) => <button key={i} onClick={() => buscarIngrediente(ing)} className="text-left text-xs bg-zinc-950 text-zinc-300 border border-zinc-800 rounded-lg px-2 py-1">{ing}</button>)}</div></div>}
+          </div>)}
+        </div>
         <input placeholder={t("receita_nome_placeholder")} value={nomeReceita} onChange={e => setNomeReceita(e.target.value)} className="bg-zinc-900 text-zinc-50 placeholder:text-zinc-500 w-full border border-zinc-700 rounded-lg px-4 py-3 font-semibold"/>
+        <label className="flex items-center justify-between gap-3 text-sm text-zinc-400">{t("receita_rende_porcoes")}<input type="number" inputMode="numeric" min="1" value={porcoes} onChange={e => setPorcoes(e.target.value)} className="w-24 bg-zinc-900 text-zinc-50 border border-zinc-700 rounded-lg px-3 py-2 text-right" /></label>
 
         <div>
           <h2 className="font-bold text-zinc-50 mb-2">{t("receita_ingredientes_titulo")}</h2>

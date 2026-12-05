@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
-const TOAST_LIMIT = 20, TOAST_REMOVE_DELAY = 1000000;
+// Avisos somem sozinhos (DURACAO) e no máximo 3 aparecem ao mesmo tempo; antes ficavam
+// para sempre empilhados no topo, cobrindo o cabeçalho e o botão de voltar.
+const TOAST_LIMIT = 3, TOAST_REMOVE_DELAY = 400, DURACAO = 3000;
 let count = 0;
 function genId() { count = (count + 1) % Number.MAX_VALUE; return count.toString(); }
 const toastTimeouts = new Map();
@@ -30,6 +32,7 @@ function toast({ ...props }) {
   const update = (props) => dispatch({ type: "UPDATE_TOAST", toast: { ...props, id } });
   const dismiss = () => dispatch({ type: "DISMISS_TOAST", toastId: id });
   dispatch({ type: "ADD_TOAST", toast: { ...props, id, open: true, onOpenChange: (open) => { if (!open) dismiss(); } } });
+  setTimeout(dismiss, props.duration || DURACAO);
   return { id, dismiss, update };
 }
 function useToast() {

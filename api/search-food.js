@@ -1,11 +1,105 @@
+import dns from "node:dns/promises";
+import net from "node:net";
+import { createClient } from "@supabase/supabase-js";
 import { aplicarCors } from "./_lib/cors.js";
 
+// GET /api/search-food?q=...&lang=...      → busca de alimentos no Open Food Facts
+// GET /api/search-food?receita_url=https://... (com login) → importa uma receita de um site
+// As duas ficam na mesma função porque o plano Hobby da Vercel limita a 12 funções.
+
+// ---------- Importar receita ----------
+function ipPrivado(ip) {
+  if (net.isIPv6(ip)) {
+    const l = ip.toLowerCase();
+    if (l.startsWith("::ffff:")) return ipPrivado(l.slice(7));
+    return l === "::1" || l === "::" || l.startsWith("fc") || l.startsWith("fd") || l.startsWith("fe80");
+  }
+  const [a, b] = ip.split(".").map(Number);
+  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+}
+
+// Só endereços públicos http(s): evita que a função seja usada para acessar a rede interna.
+async function validarUrl(endereco) {
+  const url = new URL(endereco);
+  if (!["http:", "https:"].includes(url.protocol)) throw new Error("protocolo");
+  if (url.port && !["80", "443"].includes(url.port)) throw new Error("porta");
+  const ips = await dns.lookup(url.hostname, { all: true });
+  if (!ips.length || ips.some(e => ipPrivado(e.address))) throw new Error("endereco");
+  return url;
+}
+
+async function baixarPagina(endereco, saltos = 0) {
+  const url = await validarUrl(endereco);
+  const r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0 (compatible; NutryCal/1.0)", Accept: "text/html" } });
+  if (r.status >= 300 && r.status < 400 && r.headers.get("location")) {
+    if (saltos >= 3) throw new Error("redirecionamentos");
+    return baixarPagina(new URL(r.headers.get("location"), url).href, saltos + 1);
+  }
+  if (!r.ok) throw new Error(`http ${r.status}`);
+  const leitor = r.body.getReader(); const partes = []; let total = 0;
+  for (;;) {
+    const { done, value } = await leitor.read(); if (done) break;
+    total += value.length; if (total > 3_000_000) { leitor.cancel(); break; }
+    partes.push(value);
+  }
+  return Buffer.concat(partes.map(p => Buffer.from(p))).toString("utf8");
+}
+
+function acharReceita(html) {
+  for (const m of html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    let json; try { json = JSON.parse(m[1].trim()); } catch { continue; }
+    const fila = [json];
+    while (fila.length) {
+      const x = fila.shift();
+      if (Array.isArray(x)) { fila.push(...x); continue; }
+      if (!x || typeof x !== "object") continue;
+      if ([].concat(x["@type"] || []).includes("Recipe")) return x;
+      if (x["@graph"]) fila.push(x["@graph"]);
+    }
+  }
+  return null;
+}
+
+const numero = v => { const m = String(v ?? "").replace(",", ".").match(/\d+(\.\d+)?/); return m ? Number(m[0]) : null; };
+const texto = v => String(v ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+
+function resumirReceita(r) {
+  const n = r.nutrition || {};
+  const nutricao = n.calories ? { calorias: Math.round(numero(n.calories)), proteinas: numero(n.proteinContent) || 0, carboidratos: numero(n.carbohydrateContent) || 0, gorduras: numero(n.fatContent) || 0 } : null;
+  const rendimento = [].concat(r.recipeYield || []).map(numero).find(x => x > 0) || null;
+  return {
+    nome: texto(r.name).slice(0, 120) || null,
+    porcoes: rendimento,
+    ingredientes: [].concat(r.recipeIngredient || r.ingredients || []).map(texto).filter(Boolean).slice(0, 60),
+    nutricao,
+  };
+}
+
+async function importarReceita(req, res) {
+  const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  if (!token) { res.status(401).json({ error: "Não autenticado." }); return; }
+  const supabase = createClient(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_ANON_KEY);
+  const { data: { user } } = await supabase.auth.getUser(token);
+  if (!user) { res.status(401).json({ error: "Sessão inválida." }); return; }
+  try {
+    const html = await baixarPagina(String(req.query.receita_url));
+    const receita = acharReceita(html);
+    if (!receita) { res.status(422).json({ error: "receita_nao_encontrada" }); return; }
+    res.status(200).json(resumirReceita(receita));
+  } catch (err) {
+    console.error("importar receita:", err.message);
+    res.status(400).json({ error: "link_invalido" });
+  }
+}
+
+// ---------- Busca de alimentos ----------
 export default async function handler(req, res) {
   if (aplicarCors(req, res)) return;
   if (req.method !== "GET") {
     res.status(405).json({ error: "Method not allowed" });
     return;
   }
+  if (req.query.receita_url) return importarReceita(req, res);
   const q = (req.query.q || "").toString().trim();
   if (q.length < 2) {
     res.status(200).json({ produtos: [] });
@@ -24,3 +118,5 @@ export default async function handler(req, res) {
     res.status(200).json({ produtos: [] });
   }
 }
+
+export { acharReceita, resumirReceita, validarUrl };

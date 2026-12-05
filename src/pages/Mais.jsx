@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { Settings, Sparkles, Timer, Moon, Droplets, BarChart2, Target, Clock, UtensilsCrossed, Bookmark, Shield, HelpCircle, RefreshCw, Globe, ChevronDown, Users, Watch, ChevronRight, Flame } from "lucide-react";
+import { Settings, Sparkles, Timer, Moon, Droplets, BarChart2, Target, Clock, UtensilsCrossed, Bookmark, Shield, HelpCircle, RefreshCw, Globe, ChevronDown, Users, Watch, ChevronRight, Flame, CalendarDays } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { usePerfil, nomeExibicao } from "@/lib/usePerfil";
 import { useToast } from "@/components/ui/use-toast";
@@ -13,7 +13,7 @@ const menuSections = [
     { icon: BarChart2, key: "relatorio_semanal", badge: true }, { icon: Target, key: "metas", premium: true }, { icon: Clock, key: "nutricao" },
   ]},
   { sectionKey: "menu_secao_alimentos", items: [
-    { icon: UtensilsCrossed, key: "receitas_refeicoes" }, { icon: Bookmark, key: "meus_alimentos" },
+    { icon: CalendarDays, key: "planejador" }, { icon: UtensilsCrossed, key: "receitas_refeicoes" }, { icon: Bookmark, key: "meus_alimentos" },
   ]},
   { sectionKey: "menu_secao_social", items: [
     { icon: Users, key: "amigos" }, { icon: Watch, key: "aplicativos_aparelhos" },
@@ -23,7 +23,7 @@ const menuSections = [
   ]},
 ];
 
-const ROTAS = { jejum_intermitente: "/jejum", dormir: "/sono", glicose: "/glicose", relatorio_semanal: "/relatorio-semanal", metas: "/metas", receitas_refeicoes: "/receitas", meus_alimentos: "/meus-alimentos", amigos: "/amigos", aplicativos_aparelhos: "/aplicativos-aparelhos", central_privacidade: "/central-privacidade", configuracoes: "/configuracoes", ajuda: "/ajuda" };
+const ROTAS = { planejador: "/planejador", jejum_intermitente: "/jejum", dormir: "/sono", glicose: "/glicose", relatorio_semanal: "/relatorio-semanal", metas: "/metas", receitas_refeicoes: "/receitas", meus_alimentos: "/meus-alimentos", amigos: "/amigos", aplicativos_aparelhos: "/aplicativos-aparelhos", central_privacidade: "/central-privacidade", configuracoes: "/configuracoes", ajuda: "/ajuda" };
 
 export default function Mais() {
   const [user, setUser] = useState(null); const navigate = useNavigate(); const { toast } = useToast();

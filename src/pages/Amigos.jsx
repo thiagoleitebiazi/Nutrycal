@@ -5,6 +5,8 @@ import { base44 } from "@/api/base44Client";
 import { useToast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
 import { apiUrl } from "@/lib/api";
+import Feed from "@/components/Feed";
+import Mensagens from "@/components/Mensagens";
 
 export default function Amigos() {
   const navigate = useNavigate(); const { toast } = useToast(); const { t } = useTranslation();
@@ -13,6 +15,7 @@ export default function Amigos() {
   const [recebidos, setRecebidos] = useState([]);
   const [enviados, setEnviados] = useState([]);
   const [amigos, setAmigos] = useState([]);
+  const [aba, setAba] = useState("amigos");
   const [carregandoAmigos, setCarregandoAmigos] = useState(true);
 
   const carregarPedidos = async () => {
@@ -53,7 +56,10 @@ export default function Amigos() {
   return (
     <div className="min-h-screen bg-zinc-950 flex flex-col max-w-sm mx-auto">
       <div className="flex items-center justify-between px-4 py-4 bg-zinc-900 border-b border-zinc-800"><button onClick={() => navigate("/mais")} className="text-zinc-300"><ArrowLeft size={24}/></button><h1 className="font-bold text-zinc-50 text-lg">{t("amigos")}</h1><div className="w-6"/></div>
-      <div className="flex-1 px-4 py-4 space-y-4">
+      <div className="flex gap-1.5 px-4 pt-4">{[["amigos", "amigos"], ["feed", "aba_feed"], ["mensagens", "aba_mensagens"]].map(([id, k]) => <button key={id} onClick={() => setAba(id)} className={`px-4 py-1.5 rounded-full text-sm font-semibold ${aba === id ? "bg-emerald-500/15 text-emerald-300" : "bg-zinc-900 text-zinc-400"}`}>{t(k)}</button>)}</div>
+      {aba === "feed" && <div className="px-4 py-4"><Feed /></div>}
+      {aba === "mensagens" && <div className="px-4 py-4"><Mensagens amigos={amigos} /></div>}
+      <div className={`flex-1 px-4 py-4 space-y-4 ${aba === "amigos" ? "" : "hidden"}`}>
         <div className="flex gap-2">
           <input placeholder={t("amigos_adicionar_placeholder")} value={email} onChange={e => setEmail(e.target.value)} className="bg-zinc-900 text-zinc-50 placeholder:text-zinc-500 flex-1 border border-zinc-700 rounded-lg px-4 py-3"/>
           <button onClick={handleAdicionar} disabled={enviando} className="bg-emerald-600 text-white px-4 rounded-lg disabled:opacity-60"><UserPlus size={20}/></button>

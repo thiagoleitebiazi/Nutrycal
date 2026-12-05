@@ -45,7 +45,8 @@ function Item({ nome, detalhe, onClick }) {
 // Tela de adicionar alimento: busca + recentes/frequentes/meus alimentos, escolha
 // de porção (gramas ou porção da embalagem), adição rápida e alimento novo.
 // "inicial" pode trazer um item pronto (código de barras, foto, receita) ou { manual: nome }.
-export default function AdicionarAlimento({ refeicao, data, inicial, onClose, onSalvo }) {
+// "salvar" (opcional) troca o destino: por padrão grava no diário; o planejador grava no plano.
+export default function AdicionarAlimento({ refeicao, data, inicial, onClose, onSalvo, salvar, mensagemSalvo = "alimento_adicionado" }) {
   const { t, lang } = useTranslation();
   const { toast } = useToast();
   const fmt = v => formatarNumero(v, lang, 1);
@@ -104,8 +105,9 @@ export default function AdicionarAlimento({ refeicao, data, inicial, onClose, on
   const registrar = async (dados) => {
     setSalvando(true);
     try {
-      await criarAlimento({ data, refeicao: ref.value, ...dados });
-      toast({ title: t("alimento_adicionado") });
+      const registro = { data, refeicao: ref.value, ...dados };
+      await (salvar ? salvar(registro) : criarAlimento(registro));
+      toast({ title: t(mensagemSalvo) });
       onSalvo?.();
       onClose();
     } catch { toast({ title: t("erro_salvar") }); } finally { setSalvando(false); }
