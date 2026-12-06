@@ -108,7 +108,7 @@ export default async function handler(req, res) {
   const LANGS_SUPORTADOS = ["pt", "en", "es", "fr", "de"];
   const lang = LANGS_SUPORTADOS.includes(req.query.lang) ? req.query.lang : "pt";
   try {
-    const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=20&langs=${lang}&fields=code,product_name,product_name_${lang},nutriments,serving_quantity,serving_quantity_unit`;
+    const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=30&langs=${lang}&fields=code,product_name,product_name_${lang},brands,nutriments,serving_quantity,serving_quantity_unit`;
     const r = await fetch(url);
     if (!r.ok) throw new Error("upstream error");
     const json = await r.json();

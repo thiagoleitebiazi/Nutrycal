@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS plano_refeicoes (
   alimento TEXT NOT NULL,
   calorias NUMERIC NOT NULL DEFAULT 0, proteinas NUMERIC, carboidratos NUMERIC, gorduras NUMERIC,
   fibra NUMERIC, acucar NUMERIC, gordura_saturada NUMERIC, colesterol NUMERIC, sodio NUMERIC, potassio NUMERIC,
+  gordura_trans NUMERIC, gordura_mono NUMERIC, gordura_poli NUMERIC, calcio NUMERIC, ferro NUMERIC, vitamina_a NUMERIC, vitamina_c NUMERIC,
   quantidade NUMERIC, unidade TEXT, base JSONB,
   created_date TIMESTAMPTZ DEFAULT now()
 );

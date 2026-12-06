@@ -1,38 +1,53 @@
 import { base44 } from "@/api/base44Client";
 
-// Colunas novas (migration_diario_porcoes.sql). Enquanto a migration não for
-// rodada, o banco recusa esses campos: gravamos sem eles e lembramos disso.
-const EXTRAS = {
-  diario_alimentar: ["quantidade", "unidade", "base"],
-  registro_exercicio: ["series", "repeticoes", "carga_kg"],
+import { PlanoRefeicoes } from "@/lib/entidade";
+
+// Colunas novas, em grupos por migration. Enquanto a migration não for rodada,
+// o banco recusa esses campos: gravamos sem o grupo da coluna recusada e lembramos disso.
+const NUTRIENTES_EXTRAS = ["gordura_trans", "gordura_mono", "gordura_poli", "calcio", "ferro", "vitamina_a", "vitamina_c"]; // migration_banco_alimentos.sql
+const GRUPOS = {
+  diario_alimentar: [["quantidade", "unidade", "base"], NUTRIENTES_EXTRAS],
+  plano_refeicoes: [NUTRIENTES_EXTRAS],
+  registro_exercicio: [["series", "repeticoes", "carga_kg"]],
+  alimentos_personalizados: [["gramas_porcao"]], // migration_diario_porcoes.sql
 };
-const semColunasExtras = new Set();
+const semColunas = {}; // tabela -> Set de colunas ausentes
 
 const ehColunaInexistente = err => err?.code === "PGRST204" || /column/i.test(err?.message || "") && /(find|exist)/i.test(err?.message || "");
 
 function limpar(tabela, dados) {
-  if (!semColunasExtras.has(tabela)) return dados;
+  const fora = semColunas[tabela];
+  if (!fora?.size) return dados;
   const copia = { ...dados };
-  for (const c of EXTRAS[tabela] || []) delete copia[c];
+  for (const c of fora) delete copia[c];
   return copia;
 }
 
-async function comFallback(tabela, fn, dados) {
-  try { return await fn(limpar(tabela, dados)); }
-  catch (err) {
-    if (!semColunasExtras.has(tabela) && ehColunaInexistente(err)) {
-      semColunasExtras.add(tabela);
-      return fn(limpar(tabela, dados));
-    }
-    throw err;
-  }
+// Descobre o grupo da coluna recusada pela mensagem do PostgREST
+// ("Could not find the 'calcio' column ..."); sem nome, tira o primeiro grupo ainda presente.
+function grupoRecusado(tabela, err) {
+  const grupos = GRUPOS[tabela] || [];
+  const fora = semColunas[tabela] || new Set();
+  const nome = (err?.message || "").match(/'([a-z_]+)' column/)?.[1];
+  return grupos.find(g => nome && g.includes(nome)) || grupos.find(g => !g.every(c => fora.has(c)));
 }
 
-export const colunasExtrasDisponiveis = tabela => !semColunasExtras.has(tabela);
+async function comFallback(tabela, fn, dados) {
+  for (let tentativa = 0; ; tentativa++) {
+    try { return await fn(limpar(tabela, dados)); }
+    catch (err) {
+      const grupo = ehColunaInexistente(err) && tentativa < (GRUPOS[tabela]?.length || 0) ? grupoRecusado(tabela, err) : null;
+      if (!grupo) throw err;
+      semColunas[tabela] = new Set([...(semColunas[tabela] || []), ...grupo]);
+    }
+  }
+}
 
 export const criarAlimento = dados => comFallback("diario_alimentar", d => base44.entities.DiarioAlimentar.create(d), dados);
 export const atualizarAlimento = (id, dados) => comFallback("diario_alimentar", d => base44.entities.DiarioAlimentar.update(id, d), dados);
 export const criarExercicio = dados => comFallback("registro_exercicio", d => base44.entities.RegistroExercicio.create(d), dados);
+export const criarAlimentoPersonalizado = dados => comFallback("alimentos_personalizados", d => base44.entities.AlimentoPersonalizado.create(d), dados);
+export const criarItemPlano = dados => comFallback("plano_refeicoes", d => PlanoRefeicoes.create(d), dados);
 
 // Copia registros (de outra data/refeição) para a data e refeição informadas.
 export async function copiarAlimentos(registros, data, refeicao) {

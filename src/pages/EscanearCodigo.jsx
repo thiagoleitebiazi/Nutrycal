@@ -77,10 +77,9 @@ export default function EscanearCodigo() {
     try {
       const produto = await buscarProdutoPorCodigo(decodedText, lang);
       if (!produto) {
-        toast({ title: t("scan_produto_nao_encontrado") });
-        lockRef.current = false;
-        setStatus(cameraFalhou.current ? "erro" : "escaneando");
-        try { scannerRef.current?.resume(); } catch {}
+        // Ninguém cadastrou ainda: abre o cadastro com o código, que vai para a comunidade.
+        toast({ title: t("scan_nao_encontrado_cadastrar") });
+        navigate("/diario", { state: { alimentoEscaneado: { semNutricao: true, nome: "", barcode: String(decodedText).replace(/\D/g, "") } } });
         return;
       }
       navigate("/diario", { state: { alimentoEscaneado: produto } });

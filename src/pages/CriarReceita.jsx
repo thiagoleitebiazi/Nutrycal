@@ -4,8 +4,10 @@ import { ArrowLeft, Plus, Trash2, Search } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useToast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
-import { buscarProdutosPorNome } from "@/lib/openFoodFacts";
-import { buscarAlimentosBrasileiros } from "@/lib/alimentosBrasileiros";
+import { useBuscaAlimentos, baseDoItem } from "@/lib/useBuscaAlimentos";
+import { baseDoRegistro, basePorPorcao, unidadePadrao, quantidadePadrao, calcular, descreverPorcao } from "@/lib/porcoes";
+import { SeletorPorcao, ResumoMacros, EtiquetaFonte } from "@/components/PorcaoAlimento";
+import { formatarNumero } from "@/lib/units";
 import { apiUrl } from "@/lib/api";
 import { nomeIngrediente } from "@/lib/ingredientes";
 
@@ -17,10 +19,12 @@ export default function CriarReceita() {
   const [porcoes, setPorcoes] = useState("1"); const [linkReceita, setLinkReceita] = useState(""); const [importando, setImportando] = useState(false); const [importada, setImportada] = useState(null);
   const [ingredientes, setIngredientes] = useState([]);
   const [showPicker, setShowPicker] = useState(false);
-  const [alimentoBase, setAlimentoBase] = useState(null);
+  const [alimentoBase, setAlimentoBase] = useState(null); const [unidade, setUnidade] = useState("g");
   const [quantidade, setQuantidade] = useState("1");
-  const [buscaQuery, setBuscaQuery] = useState(""); const [buscaResultados, setBuscaResultados] = useState([]); const [buscando, setBuscando] = useState(false);
+  const [buscaQuery, setBuscaQuery] = useState("");
   const [meusAlimentos, setMeusAlimentos] = useState([]);
+  const { resultados: buscaResultados, buscandoRede: buscando, consultaValida } = useBuscaAlimentos(buscaQuery, lang, meusAlimentos);
+  const fmt = v => formatarNumero(v, lang, 1);
   const [recentes, setRecentes] = useState([]);
   const [saving, setSaving] = useState(false);
 
@@ -34,31 +38,19 @@ export default function CriarReceita() {
     }).catch(() => {});
   }, [showPicker, alimentoBase]);
 
-  useEffect(() => {
-    if (!buscaQuery || buscaQuery.trim().length < 2) { setBuscaResultados([]); return; }
-    const locais = lang === "pt" ? buscarAlimentosBrasileiros(buscaQuery) : [];
-    setBuscaResultados(locais);
-    setBuscando(true);
-    const timer = setTimeout(() => {
-      buscarProdutosPorNome(buscaQuery, lang).then(api => {
-        const vistos = new Set(locais.map(l => l.nome.toLowerCase()));
-        setBuscaResultados([...locais, ...api.filter(p => !vistos.has(p.nome.toLowerCase()))]);
-      }).catch(() => {}).finally(() => setBuscando(false));
-    }, 450);
-    return () => clearTimeout(timer);
-  }, [buscaQuery, lang]);
-
   const fecharPicker = () => {
     setShowPicker(false); setAlimentoBase(null); setQuantidade("1");
-    setBuscaQuery(""); setBuscaResultados([]); setMeusAlimentos([]); setRecentes([]);
+    setBuscaQuery(""); setMeusAlimentos([]); setRecentes([]);
   };
-  const escolher = (item) => {
-    setAlimentoBase({ nome: item.nome || item.alimento, calorias: Number(item.calorias) || 0, proteinas: Number(item.proteinas) || 0, carboidratos: Number(item.carboidratos) || 0, gorduras: Number(item.gorduras) || 0, ...Object.fromEntries(NUTRIENTES_EXTRA.map(k => [k, Number(item[k]) || 0])) });
-    setQuantidade("1");
+  // Escolhe um alimento (já como base de porções) e abre a escolha da quantidade.
+  const escolher = (b, un, qtd) => {
+    const u = un || unidadePadrao(b);
+    setAlimentoBase(b); setUnidade(u); setQuantidade(String(qtd ?? quantidadePadrao(b, u)));
   };
   const confirmarIngrediente = () => {
-    const qtd = Number(quantidade); if (!qtd) return;
-    const item = { nome: alimentoBase.nome, calorias: Math.round(alimentoBase.calorias * qtd), proteinas: Math.round(alimentoBase.proteinas * qtd), carboidratos: Math.round(alimentoBase.carboidratos * qtd), gorduras: Math.round(alimentoBase.gorduras * qtd), ...Object.fromEntries(NUTRIENTES_EXTRA.map(k => [k, Math.round((alimentoBase[k] || 0) * qtd)])) };
+    if (!(Number(quantidade) > 0)) return;
+    const v = calcular(alimentoBase, unidade, quantidade);
+    const item = { nome: `${alimentoBase.nome} (${descreverPorcao(t, alimentoBase, unidade, quantidade, fmt)})`, ...Object.fromEntries(["calorias", "proteinas", "carboidratos", "gorduras", ...NUTRIENTES_EXTRA].map(k => [k, v[k] || 0])) };
     setIngredientes(p => [...p, item]);
     fecharPicker();
   };
@@ -123,7 +115,7 @@ export default function CriarReceita() {
           {ingredientes.length === 0 ? <p className="text-sm text-zinc-500 py-2">{t("receita_sem_ingredientes")}</p> : (
             <div className="space-y-2 mb-2">{ingredientes.map((ing, i) => (
               <div key={i} className="flex items-center gap-3 bg-zinc-900 rounded-xl p-3 shadow-sm">
-                <div className="flex-1"><div className="font-medium text-zinc-50 text-sm">{ing.nome}</div><div className="text-xs text-zinc-400">{ing.calorias} cal · P {ing.proteinas}g · C {ing.carboidratos}g · G {ing.gorduras}g</div></div>
+                <div className="flex-1"><div className="font-medium text-zinc-50 text-sm">{ing.nome}</div><div className="text-xs text-zinc-400">{ing.calorias} kcal · P {fmt(ing.proteinas)} g · C {fmt(ing.carboidratos)} g · G {fmt(ing.gorduras)} g</div></div>
                 <button onClick={() => removerIngrediente(i)} className="text-zinc-500 flex-shrink-0"><Trash2 size={18}/></button>
               </div>
             ))}</div>
@@ -135,9 +127,9 @@ export default function CriarReceita() {
           <h2 className="font-bold text-zinc-50 mb-2">{t("receita_total_titulo")}</h2>
           <div className="grid grid-cols-2 gap-2 text-sm">
             <div><span className="text-zinc-400">{t("calorias")}: </span><span className="font-bold">{total.calorias}</span></div>
-            <div><span className="text-zinc-400">{t("proteinas")}: </span><span className="font-bold">{total.proteinas}g</span></div>
-            <div><span className="text-zinc-400">{t("carboidratos")}: </span><span className="font-bold">{total.carboidratos}g</span></div>
-            <div><span className="text-zinc-400">{t("gorduras")}: </span><span className="font-bold">{total.gorduras}g</span></div>
+            <div><span className="text-zinc-400">{t("proteinas")}: </span><span className="font-bold">{fmt(total.proteinas)} g</span></div>
+            <div><span className="text-zinc-400">{t("carboidratos")}: </span><span className="font-bold">{fmt(total.carboidratos)} g</span></div>
+            <div><span className="text-zinc-400">{t("gorduras")}: </span><span className="font-bold">{fmt(total.gorduras)} g</span></div>
           </div>
         </div>
 
@@ -147,15 +139,10 @@ export default function CriarReceita() {
       {showPicker && (<div className="fixed inset-0 bg-black/50 z-50 flex items-end" onClick={fecharPicker}><div className="w-full max-w-sm mx-auto bg-zinc-900 rounded-t-3xl p-6 max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         {alimentoBase ? (
           <>
-            <h3 className="font-bold text-lg mb-3">{alimentoBase.nome}</h3>
-            <div className="grid grid-cols-2 gap-2 text-sm mb-4">
-              <div className="bg-zinc-950 rounded-lg px-3 py-2"><div className="text-zinc-400 text-xs">{t("calorias")}</div><div className="font-bold text-zinc-50">{Math.round(alimentoBase.calorias * (Number(quantidade) || 0))}</div></div>
-              <div className="bg-zinc-950 rounded-lg px-3 py-2"><div className="text-zinc-400 text-xs">{t("proteinas")}</div><div className="font-bold text-zinc-50">{Math.round(alimentoBase.proteinas * (Number(quantidade) || 0))}g</div></div>
-              <div className="bg-zinc-950 rounded-lg px-3 py-2"><div className="text-zinc-400 text-xs">{t("carboidratos")}</div><div className="font-bold text-zinc-50">{Math.round(alimentoBase.carboidratos * (Number(quantidade) || 0))}g</div></div>
-              <div className="bg-zinc-950 rounded-lg px-3 py-2"><div className="text-zinc-400 text-xs">{t("gorduras")}</div><div className="font-bold text-zinc-50">{Math.round(alimentoBase.gorduras * (Number(quantidade) || 0))}g</div></div>
-            </div>
-            <label className="text-sm text-zinc-400 mb-1 block">{t("diario_quantidade")}</label>
-            <input type="number" step="0.5" min="0" value={quantidade} onChange={e => setQuantidade(e.target.value)} className="bg-zinc-900 text-zinc-50 placeholder:text-zinc-500 w-full border-2 border-emerald-500 rounded-lg px-4 py-3 mb-4"/>
+            <h3 className="font-bold text-lg text-zinc-50 mb-1">{alimentoBase.nome}</h3>
+            <div className="mb-3 min-h-[1rem]"><EtiquetaFonte fonte={alimentoBase.fonte} t={t} /></div>
+            <SeletorPorcao base={alimentoBase} unidade={unidade} quantidade={quantidade} onUnidade={setUnidade} onQuantidade={setQuantidade} t={t} fmt={fmt} />
+            <ResumoMacros valores={calcular(alimentoBase, unidade, quantidade)} t={t} fmt={fmt} />
             <button onClick={confirmarIngrediente} className="w-full bg-emerald-600 text-white font-bold py-3 rounded-full">{t("adicionar")}</button>
             <button onClick={() => setAlimentoBase(null)} className="w-full text-zinc-400 font-medium py-2 mt-1 text-sm">{t("diario_escolher_outro")}</button>
           </>
@@ -163,11 +150,11 @@ export default function CriarReceita() {
           <>
             <h3 className="font-bold text-lg mb-3">{t("receita_escolher_alimento")}</h3>
             <div className="relative mb-3"><Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"/><input autoFocus placeholder={t("diario_buscar_placeholder")} value={buscaQuery} onChange={e => setBuscaQuery(e.target.value)} className="bg-zinc-900 text-zinc-50 placeholder:text-zinc-500 w-full border border-zinc-700 rounded-lg pl-10 pr-4 py-3"/></div>
-            {buscando && <p className="text-sm text-zinc-500 text-center py-2">{t("busca_buscando")}</p>}
-            {!buscando && buscaQuery.trim().length >= 2 && buscaResultados.length === 0 && <p className="text-sm text-zinc-500 text-center py-2">{t("diario_nenhum_resultado")}</p>}
-            {buscaResultados.length > 0 && (<div className="space-y-1 mb-4 max-h-56 overflow-y-auto">{buscaResultados.map((r,i) => (<button key={i} onClick={() => escolher(r)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800 flex items-center justify-between gap-2"><span className="text-sm text-zinc-100">{r.nome}</span><span className="text-xs text-zinc-500 flex-shrink-0">{r.calorias} cal/100g</span></button>))}</div>)}
-            {!buscaQuery && meusAlimentos.length > 0 && (<><div className="text-xs font-bold text-zinc-500 uppercase mb-2 mt-1">{t("meus_alimentos")}</div><div className="space-y-1 mb-4">{meusAlimentos.map((r,i) => (<button key={i} onClick={() => escolher(r)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800 flex items-center justify-between gap-2"><span className="text-sm text-zinc-100">{r.nome}</span><span className="text-xs text-zinc-500 flex-shrink-0">{r.calorias} cal</span></button>))}</div></>)}
-            {!buscaQuery && recentes.length > 0 && (<><div className="text-xs font-bold text-zinc-500 uppercase mb-2 mt-1">{t("recentes_titulo")}</div><div className="space-y-1 mb-4">{recentes.map((r,i) => (<button key={i} onClick={() => escolher(r)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800 flex items-center justify-between gap-2"><span className="text-sm text-zinc-100">{r.alimento}</span><span className="text-xs text-zinc-500 flex-shrink-0">{r.calorias} cal</span></button>))}</div></>)}
+            {buscando && <p className="text-sm text-zinc-500 text-center py-2">{t("buscando_produtos")}</p>}
+            {!buscando && consultaValida && buscaResultados.length === 0 && <p className="text-sm text-zinc-500 text-center py-2">{t("diario_nenhum_resultado")}</p>}
+            {consultaValida && buscaResultados.length > 0 && (<div className="space-y-1 mb-4">{buscaResultados.map((r,i) => { const b = baseDoItem(r); const u = unidadePadrao(b); const q = quantidadePadrao(b, u); return (<button key={i} onClick={() => escolher(b)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800"><span className="block text-sm text-zinc-100">{r.nome}</span><span className="flex items-center gap-1.5 text-xs text-zinc-500 mt-0.5"><EtiquetaFonte fonte={r.fonte} t={t} /><span className="truncate">{calcular(b, u, q).calorias} kcal · {descreverPorcao(t, b, u, q, fmt)}</span></span></button>); })}</div>)}
+            {!buscaQuery && meusAlimentos.length > 0 && (<><div className="text-xs font-bold text-zinc-500 uppercase mb-2 mt-1">{t("meus_alimentos")}</div><div className="space-y-1 mb-4">{meusAlimentos.map((r,i) => (<button key={i} onClick={() => escolher(basePorPorcao(r, r.gramas_porcao))} className="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800 flex items-center justify-between gap-2"><span className="text-sm text-zinc-100">{r.nome}</span><span className="text-xs text-zinc-500 flex-shrink-0">{r.calorias} cal</span></button>))}</div></>)}
+            {!buscaQuery && recentes.length > 0 && (<><div className="text-xs font-bold text-zinc-500 uppercase mb-2 mt-1">{t("recentes_titulo")}</div><div className="space-y-1 mb-4">{recentes.map((r,i) => (<button key={i} onClick={() => escolher(baseDoRegistro(r), r.base ? r.unidade : undefined, r.base ? r.quantidade : undefined)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800 flex items-center justify-between gap-2"><span className="text-sm text-zinc-100">{r.alimento}</span><span className="text-xs text-zinc-500 flex-shrink-0">{r.calorias} cal</span></button>))}</div></>)}
           </>
         )}
       </div></div>)}

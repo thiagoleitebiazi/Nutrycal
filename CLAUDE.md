@@ -18,7 +18,7 @@ O app oferece funcionalidades parecidas com as de outros contadores de calorias,
 ## Estrutura
 - `src/pages/`: uma tela por arquivo; as rotas ficam em `src/App.jsx`.
 - `src/api/base44Client.js`: camada de dados sobre o Supabase. O nome `base44` vem da origem do projeto; as entidades (`base44.entities.X`) mapeiam tabelas do Supabase com `list/filter/get/create/update/delete`.
-- `src/lib/`: auth (`AuthContext.jsx`), i18n (`i18n/translations.js`), cálculos (`calorias.js`, `units.js`), base de alimentos (`alimentosBrasileiros.js`, `openFoodFacts.js`), preços e plataforma.
+- `src/lib/`: auth (`AuthContext.jsx`), i18n (`i18n/translations.js`), cálculos (`calorias.js`, `units.js`), banco de alimentos (ver seção abaixo), preços e plataforma.
 - `api/`: funções serverless (Node). Usam `SUPABASE_SERVICE_ROLE_KEY` para acesso administrativo.
 - `supabase.sql` + `migration_*.sql`: schema do banco. As migrations são aplicadas manualmente no SQL Editor do Supabase.
 - Alias `@` aponta para `src/`.
@@ -60,13 +60,23 @@ Em 2026-12-04, no ambiente Development da Vercel só existiam as do Supabase e d
 - `migration_fase3.sql`: `plano_refeicoes`, `feed_publicacoes`/`feed_curtidas`/`feed_comentarios`, `mensagens` e a função `sao_amigos` (regras de acesso só entre amigos). Até rodar, o planejador fica no aparelho e feed/mensagens mostram "disponível em breve" (`src/lib/social.js` lança `SocialIndisponivel`).
 - `migration_fase2.sql`: tabelas `registro_medidas`, `fotos_evolucao` (+ bucket privado `fotos-evolucao` no Storage) e `lembretes`. Até rodar, medidas e horários de lembretes ficam no aparelho (`src/lib/entidade.js`), fotos ficam no IndexedDB (`src/lib/fotosEvolucao.js`) e os lembretes não são enviados.
 - `migration_diario_porcoes.sql`: colunas `quantidade`/`unidade`/`base` (diário), `series`/`repeticoes`/`carga_kg` (exercício) e `meta_agua` (perfil). Até rodar, `src/lib/registros.js` grava sem elas (PGRST204 → repete sem as colunas) e a meta de água fica no aparelho.
+- `migration_banco_alimentos.sql`: tabela `alimentos_comunidade` (+ função `usar_alimento_comunidade`) e colunas de nutrientes extras (`gordura_trans`/`_mono`/`_poli`, `calcio`, `ferro`, `vitamina_a`, `vitamina_c`) no diário e no plano. Até rodar, a busca usa só as tabelas oficiais e o Open Food Facts, alimentos criados ficam só em "Meus alimentos" e `registros.js` grava sem os nutrientes extras.
 - Auth em produção: `mailer_autoconfirm = true` (cadastro entra direto, sem confirmar e-mail).
 
 ## Testes de interface
 Não há suíte no repositório. As verificações foram feitas com Playwright contra `vite` local e um Supabase simulado em memória (nada toca produção).
 
 ## Paridade de funcionalidades com o MyFitnessPal
-Funcionalidades equivalentes são permitidas; a expressão segue o prompt de identidade própria. Etapa 1 feita (porções em g/porção com base recalculável em `src/lib/porcoes.js`, editar registro, copiar de ontem, adição rápida, frequentes, projeção de peso, banco de exercícios por MET em `src/lib/exercicios.js`, musculação, sequência, metas em %, meta de água, gráfico semanal, exportar CSV). Etapa 2 feita: medidas corporais e fotos de evolução (abas em Evolução) e lembretes com horário (Configurações; enviados por `api/cron.js?job=lembretes`, disparado de hora em hora por `.github/workflows/lembretes.yml` com o segredo `LEMBRETES_TOKEN`). Etapa 3 feita: planejador de refeições com lista de compras (`/planejador`), feed com curtidas e comentários e mensagens entre amigos (abas em Amigos; "Concluir o dia" pode compartilhar), importar receita por link (`/api/search-food?receita_url=`, com bloqueio de endereços internos) e receitas com rendimento em porções. Falta (precisa do app nativo): Saúde/Health Connect.
+Funcionalidades equivalentes são permitidas; a expressão segue o prompt de identidade própria. Etapa 1 feita (porções em g/porção com base recalculável em `src/lib/porcoes.js`, editar registro, copiar de ontem, adição rápida, frequentes, projeção de peso, banco de exercícios por MET em `src/lib/exercicios.js`, musculação, sequência, metas em %, meta de água, gráfico semanal, exportar CSV). Etapa 2 feita: medidas corporais e fotos de evolução (abas em Evolução) e lembretes com horário (Configurações; enviados por `api/cron.js?job=lembretes`, disparado de hora em hora por `.github/workflows/lembretes.yml` com o segredo `LEMBRETES_TOKEN`). Etapa 3 feita: planejador de refeições com lista de compras (`/planejador`), feed com curtidas e comentários e mensagens entre amigos (abas em Amigos; "Concluir o dia" pode compartilhar), importar receita por link (`/api/search-food?receita_url=`, com bloqueio de endereços internos) e receitas com rendimento em porções. Banco de alimentos feito (seção acima). Falta (precisa do app nativo): Saúde/Health Connect.
+
+## Banco de alimentos
+A busca (`src/lib/useBuscaAlimentos.js`, usada no Diário, Planejador e Receitas) junta, nesta ordem:
+1. Meus alimentos.
+2. Tabela oficial do idioma, buscada no aparelho (`src/lib/bancoAlimentos.js`): `public/dados/alimentos-pt.json` (IBGE POF 2008-2009: ~2 mil alimentos e preparações com 11 mil medidas caseiras) para pt, e `alimentos-en.json` (USDA FNDDS, ~5,4 mil, CC0) para os outros idiomas. Os arquivos são gerados por `scripts/gerar-banco-alimentos.mjs` (instruções no topo do script; acentos, sinônimos como "pão francês" → "Pão de sal" e os alimentos em destaque ficam lá).
+3. Comunidade NutryCal (`src/lib/comunidade.js`, tabela `alimentos_comunidade`): o que as pessoas criam e marcam para compartilhar. Valores implausíveis (calorias × macros) não são publicados.
+4. Produtos de marca do Open Food Facts (`/api/search-food`).
+
+O código de barras procura no Open Food Facts e depois na comunidade. Se não achar em nenhum, abre o cadastro com o código, que vai para a comunidade. As porções (`src/lib/porcoes.js`) aceitam gramas, ml, porção da embalagem e medidas caseiras (`m0`, `m1`… em `base.medidas`). A fonte dos dados aparece no rodapé da busca: IBGE pede citação e o Open Food Facts é ODbL.
 
 ## Observações
 - Google Fit foi removido: o Google desligou a API do Google Fit. A única integração de saúde é o Fitbit.

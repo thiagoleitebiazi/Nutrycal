@@ -1,20 +1,37 @@
 import { apiUrl } from "@/lib/api";
+import { buscarComunidadePorCodigo } from "@/lib/comunidade";
+
+const um = v => Math.round((Number(v) || 0) * 10) / 10;
+const mg = v => Math.round((Number(v) || 0) * 1000); // g → mg
+const mgDecimal = v => Math.round((Number(v) || 0) * 10000) / 10; // g → mg com 1 casa
 
 function mapProduto(p, barcode, lang = "pt") {
   const n = p.nutriments || {};
+  const marca = (p.brands || "").split(",")[0].trim();
+  let nome = p[`product_name_${lang}`] || p.product_name_pt || p.product_name || p.generic_name || `Produto ${barcode || ""}`;
+  if (marca && !nome.toLowerCase().includes(marca.toLowerCase())) nome = `${nome} (${marca})`;
   return {
     barcode,
-    nome: p[`product_name_${lang}`] || p.product_name_pt || p.product_name || p.generic_name || `Produto ${barcode || ""}`,
+    nome,
+    marca: marca || null,
+    fonte: "Open Food Facts",
     calorias: Math.round(n["energy-kcal_100g"] ?? (n["energy_100g"] ? n["energy_100g"] / 4.184 : 0) ?? 0),
-    proteinas: Math.round(n["proteins_100g"] ?? 0),
-    carboidratos: Math.round(n["carbohydrates_100g"] ?? 0),
-    gorduras: Math.round(n["fat_100g"] ?? 0),
-    fibra: Math.round(n["fiber_100g"] ?? 0),
-    acucar: Math.round(n["sugars_100g"] ?? 0),
-    gordura_saturada: Math.round((n["saturated-fat_100g"] ?? 0) * 10) / 10,
-    colesterol: Math.round((n["cholesterol_100g"] ?? 0) * 1000),
-    sodio: Math.round((n["sodium_100g"] ?? 0) * 1000),
-    potassio: Math.round((n["potassium_100g"] ?? 0) * 1000),
+    proteinas: um(n["proteins_100g"]),
+    carboidratos: um(n["carbohydrates_100g"]),
+    gorduras: um(n["fat_100g"]),
+    fibra: um(n["fiber_100g"]),
+    acucar: um(n["sugars_100g"]),
+    gordura_saturada: um(n["saturated-fat_100g"]),
+    gordura_trans: um(n["trans-fat_100g"]),
+    gordura_mono: um(n["monounsaturated-fat_100g"]),
+    gordura_poli: um(n["polyunsaturated-fat_100g"]),
+    colesterol: mg(n["cholesterol_100g"]),
+    sodio: mg(n["sodium_100g"]),
+    potassio: mg(n["potassium_100g"]),
+    calcio: mg(n["calcium_100g"]),
+    ferro: mgDecimal(n["iron_100g"]),
+    vitamina_a: Math.round((Number(n["vitamin-a_100g"]) || 0) * 1e6), // g → mcg
+    vitamina_c: mgDecimal(n["vitamin-c_100g"]),
     unidadeKey: "unidade_100g",
     // Porção da embalagem em gramas (ou ml), quando o produto informa.
     gramasPorcao: Number(p.serving_quantity) > 0 && (!p.serving_quantity_unit || /^(g|ml)$/i.test(p.serving_quantity_unit)) ? Math.round(Number(p.serving_quantity) * 10) / 10 : null,
@@ -23,21 +40,29 @@ function mapProduto(p, barcode, lang = "pt") {
 
 const CAMPOS_PRODUTO = ["product_name", "product_name_pt", "product_name_en", "product_name_es", "product_name_fr", "product_name_de", "generic_name", "brands", "nutriments", "serving_quantity", "serving_quantity_unit", "serving_size"].join(",");
 
-// Retorna null se o código não existir na base. Se existir mas não tiver tabela
-// nutricional, retorna o produto com semNutricao: true (a tela abre o cadastro manual).
+// Procura no Open Food Facts e, se não achar (ou vier sem tabela nutricional), na
+// base da comunidade NutryCal. Retorna null se o código não existir em nenhuma.
+// Se existir só sem tabela nutricional, retorna o produto com semNutricao: true
+// (a tela abre o cadastro manual com o nome e o código).
 export async function buscarProdutoPorCodigo(barcode, lang = "pt") {
   const codigo = String(barcode).replace(/\D/g, "");
   if (!codigo) return null;
-  const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${codigo}?fields=${CAMPOS_PRODUTO}`);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error("Falha ao consultar o produto.");
-  const json = await res.json();
-  if (json.status !== 1 || !json.product) return null;
-  const produto = mapProduto(json.product, codigo, lang);
-  const n = json.product.nutriments || {};
-  const temNutricao = n["energy-kcal_100g"] != null || n["energy_100g"] != null;
-  if (json.product.brands && !produto.nome.toLowerCase().includes(json.product.brands.split(",")[0].trim().toLowerCase())) produto.nome = `${produto.nome} (${json.product.brands.split(",")[0].trim()})`;
-  return temNutricao ? produto : { ...produto, semNutricao: true };
+  let produto = null;
+  const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${codigo}?fields=${CAMPOS_PRODUTO}`).catch(() => null);
+  if (res?.ok) {
+    const json = await res.json();
+    if (json.status === 1 && json.product) {
+      const n = json.product.nutriments || {};
+      const temNutricao = n["energy-kcal_100g"] != null || n["energy_100g"] != null;
+      produto = mapProduto(json.product, codigo, lang);
+      if (temNutricao) return produto;
+      produto = { ...produto, semNutricao: true };
+    }
+  }
+  const daComunidade = await buscarComunidadePorCodigo(codigo).catch(() => null);
+  if (daComunidade) return { ...daComunidade, barcode: codigo };
+  if (!produto && (!res || (!res.ok && res.status !== 404))) throw new Error("Falha ao consultar o produto.");
+  return produto;
 }
 
 export async function buscarProdutosPorNome(query, lang = "pt") {

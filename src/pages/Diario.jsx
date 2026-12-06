@@ -55,7 +55,7 @@ export default function Diario() {
     if (abrir === "exercicio") { setAdicionar(null); setShowAddEx(true); return; }
     if (abrir === "agua") { aguaPendente.current = true; if (aguaDia === today && date.isSame(moment(), "day")) { aguaPendente.current = false; alterarAgua(1); } return; }
     // Produto sem tabela nutricional: abre "criar alimento" já com o nome.
-    if (escaneado.semNutricao) { setAdicionar({ refeicao: refeicaoDoHorario(), inicial: { manual: escaneado.nome || "" } }); return; }
+    if (escaneado.semNutricao) { setAdicionar({ refeicao: refeicaoDoHorario(), inicial: { manual: escaneado.nome || "", codigoBarras: escaneado.barcode || null } }); return; }
     setAdicionar({ refeicao: refeicaoDoHorario(), inicial: escaneado });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);

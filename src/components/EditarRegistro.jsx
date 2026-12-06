@@ -2,7 +2,8 @@ import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
 import { useToast } from "@/components/ui/use-toast";
-import { baseDoRegistro, unidadesDisponiveis, unidadePadrao, quantidadePadrao, calcular, descreverPorcao } from "@/lib/porcoes";
+import { baseDoRegistro, unidadesDisponiveis, unidadePadrao, quantidadePadrao, calcular } from "@/lib/porcoes";
+import { SeletorPorcao, ResumoMacros, TabelaNutrientes } from "@/components/PorcaoAlimento";
 import { atualizarAlimento } from "@/lib/registros";
 import { formatarNumero } from "@/lib/units";
 import { REFEICOES } from "@/components/AdicionarAlimento";
@@ -39,21 +40,14 @@ export default function EditarRegistro({ registro, onClose, onAlterado }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-end" onClick={onClose}>
-      <div className="w-full max-w-sm mx-auto bg-zinc-900 rounded-t-3xl p-5" onClick={e => e.stopPropagation()}>
+      <div className="w-full max-w-sm mx-auto bg-zinc-900 rounded-t-3xl p-5 max-h-[88vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <h3 className="font-bold text-lg text-zinc-50 mb-3">{registro.alimento}</h3>
         <div className="grid grid-cols-4 gap-1.5 mb-4">
           {REFEICOES.map(r => <button key={r.value} onClick={() => setRefeicao(r.value)} className={`py-2 rounded-xl text-[11px] font-semibold ${refeicao === r.value ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/50" : "bg-zinc-950 text-zinc-400 border border-zinc-800"}`}>{t(r.key)}</button>)}
         </div>
-        <div className="flex gap-2 mb-2">
-          <input type="number" inputMode="decimal" min="0" step={unidade === "g" ? "1" : "0.5"} value={quantidade} onChange={e => setQuantidade(e.target.value)} aria-label={t("diario_quantidade")} className="flex-1 bg-zinc-950 text-zinc-50 border border-zinc-800 rounded-xl px-4 py-3 text-lg font-bold outline-none focus:border-emerald-500" />
-          <div className="flex rounded-xl overflow-hidden border border-zinc-800">
-            {unidadesDisponiveis(base).map(u => <button key={u} onClick={() => { setUnidade(u); setQuantidade(String(quantidadePadrao(base, u))); }} className={`px-3 text-sm font-semibold ${unidade === u ? "bg-emerald-600 text-white" : "bg-zinc-950 text-zinc-400"}`}>{u === "g" ? "g" : t("porcao_singular")}</button>)}
-          </div>
-        </div>
-        <p className="text-xs text-zinc-500 mb-4 min-h-[1rem]">{unidade !== "g" ? descreverPorcao(t, base, unidade, quantidade, fmt) : ""}</p>
-        <div className="grid grid-cols-4 gap-2 text-center mb-5">
-          {[["calorias", valores.calorias, ""], ["proteinas", valores.proteinas, "g"], ["carboidratos", valores.carboidratos, "g"], ["gorduras", valores.gorduras, "g"]].map(([k, v, u]) => <div key={k} className="bg-zinc-950 rounded-xl py-2"><div className="font-bold text-zinc-50 text-sm">{fmt(v)}{u}</div><div className="text-[10px] text-zinc-500">{t(k)}</div></div>)}
-        </div>
+        <SeletorPorcao base={base} unidade={unidade} quantidade={quantidade} onUnidade={setUnidade} onQuantidade={setQuantidade} t={t} fmt={fmt} />
+        <ResumoMacros valores={valores} t={t} fmt={fmt} />
+        <TabelaNutrientes valores={valores} t={t} fmt={fmt} />
         <button onClick={salvar} disabled={ocupado || !(Number(quantidade) > 0)} className="w-full bg-emerald-600 text-white font-bold py-3 rounded-full disabled:opacity-50">{t("salvar_alteracoes")}</button>
         <button onClick={remover} disabled={ocupado} className="w-full text-red-400 font-semibold py-3 mt-1 text-sm disabled:opacity-50">{t("remover_registro")}</button>
       </div>

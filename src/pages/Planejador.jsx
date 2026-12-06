@@ -6,8 +6,8 @@ import { useTranslation } from "@/lib/i18n/LanguageContext";
 import { useToast } from "@/components/ui/use-toast";
 import AdicionarAlimento, { REFEICOES } from "@/components/AdicionarAlimento";
 import { PlanoRefeicoes } from "@/lib/entidade";
-import { criarAlimento } from "@/lib/registros";
-import { descreverPorcao } from "@/lib/porcoes";
+import { criarAlimento, criarItemPlano } from "@/lib/registros";
+import { descreverPorcao, gramasTotais } from "@/lib/porcoes";
 import { formatarNumero } from "@/lib/units";
 
 // Planejador de refeições: monta a semana com antecedência, registra um dia
@@ -39,13 +39,14 @@ export default function Planejador() {
     } catch { toast({ title: t("erro_salvar") }); } finally { setRegistrando(false); }
   };
 
-  // Lista de compras: soma por alimento; gramas somam em g, o resto em porções.
+  // Lista de compras: soma por alimento; o que dá para converter soma em g, o resto em porções.
   const compras = useMemo(() => {
     const m = new Map();
     for (const i of itens.filter(x => semana.includes(x.data))) {
       const k = (i.alimento || "").toLowerCase();
       const atual = m.get(k) || { nome: i.alimento, g: 0, porcoes: 0, vezes: 0 };
-      if (i.unidade === "g") atual.g += Number(i.quantidade) || 0; else atual.porcoes += Number(i.quantidade) || 1;
+      const g = i.base ? gramasTotais(i.base, i.unidade, i.quantidade) : null;
+      if (g != null) atual.g += g; else atual.porcoes += Number(i.quantidade) || 1;
       atual.vezes++; m.set(k, atual);
     }
     return [...m.values()].sort((a, b) => a.nome.localeCompare(b.nome));
@@ -85,7 +86,7 @@ export default function Planejador() {
         {PlanoRefeicoes.estaNoAparelho() && <p className="text-[11px] text-zinc-500 mt-3 text-center">{t("salvo_no_aparelho")}</p>}
       </div>
 
-      {adicionar && <AdicionarAlimento refeicao={adicionar} data={dia} onClose={() => setAdicionar(null)} onSalvo={carregar} salvar={registro => PlanoRefeicoes.create(registro)} mensagemSalvo="plano_item_adicionado" />}
+      {adicionar && <AdicionarAlimento refeicao={adicionar} data={dia} onClose={() => setAdicionar(null)} onSalvo={carregar} salvar={criarItemPlano} mensagemSalvo="plano_item_adicionado" />}
 
       {lista && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end" onClick={() => setLista(false)}>

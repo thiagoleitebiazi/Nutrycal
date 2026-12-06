@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, Zap, Plus, ChevronLeft } from "lucide-react";
+import { Search, Zap, Plus, ChevronLeft, ChevronDown, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
 import { useToast } from "@/components/ui/use-toast";
-import { buscarProdutosPorNome } from "@/lib/openFoodFacts";
-import { buscarAlimentosBrasileiros } from "@/lib/alimentosBrasileiros";
-import { criarBase, baseDoRegistro, unidadesDisponiveis, unidadePadrao, quantidadePadrao, calcular, descreverPorcao } from "@/lib/porcoes";
-import { criarAlimento } from "@/lib/registros";
+import { criarBase, baseDoRegistro, basePorPorcao, unidadesDisponiveis, unidadePadrao, quantidadePadrao, calcular, descreverPorcao } from "@/lib/porcoes";
+import { criarAlimento, criarAlimentoPersonalizado } from "@/lib/registros";
+import { compartilharAlimento, contarUso } from "@/lib/comunidade";
+import { useBuscaAlimentos, baseDoItem } from "@/lib/useBuscaAlimentos";
 import { formatarNumero } from "@/lib/units";
+import { SeletorPorcao, ResumoMacros, TabelaNutrientes, EtiquetaFonte, LINHAS_NUTRIENTES } from "@/components/PorcaoAlimento";
 
 export const REFEICOES = [
   { key: "cafe_manha", value: "Café da manhã" },
@@ -33,18 +34,28 @@ function SeletorRefeicao({ valor, onChange, t }) {
   );
 }
 
-function Item({ nome, detalhe, onClick }) {
+function Item({ nome, detalhe, fonte, t, onClick }) {
   return (
-    <button onClick={onClick} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-zinc-800 active:bg-zinc-800 flex items-center justify-between gap-3">
-      <span className="text-sm text-zinc-100 min-w-0">{nome}</span>
-      <span className="text-xs text-zinc-500 flex-shrink-0">{detalhe}</span>
+    <button onClick={onClick} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-zinc-800 active:bg-zinc-800">
+      <span className="block text-sm text-zinc-100">{nome}</span>
+      <span className="flex items-center gap-1.5 mt-0.5 text-xs text-zinc-500">{fonte && <EtiquetaFonte fonte={fonte} t={t} />}<span className="truncate">{detalhe}</span></span>
     </button>
   );
 }
 
-// Tela de adicionar alimento: busca + recentes/frequentes/meus alimentos, escolha
-// de porção (gramas ou porção da embalagem), adição rápida e alimento novo.
-// "inicial" pode trazer um item pronto (código de barras, foto, receita) ou { manual: nome }.
+// Resumo de um resultado na unidade padrão: "61 kcal · 1 colher de servir (45 g)".
+function resumoItem(t, base, fmt) {
+  const u = unidadePadrao(base); const q = quantidadePadrao(base, u);
+  return `${calcular(base, u, q).calorias} kcal · ${descreverPorcao(t, base, u, q, fmt)}`;
+}
+
+const EXTRAS_FORM = LINHAS_NUTRIENTES.map(([k, rotulo, u]) => [k, rotulo, u]);
+const NOVO_VAZIO = { nome: "", marca: "", porcaoNome: "", gramas: "", calorias: "", proteinas: "", carboidratos: "", gorduras: "", salvar: true, compartilhar: true };
+
+// Tela de adicionar alimento: busca (meus alimentos, tabela oficial, comunidade e
+// produtos de marca), recentes/frequentes/meus, escolha da porção (gramas, porção
+// da embalagem ou medida caseira), adição rápida e alimento novo.
+// "inicial" pode trazer um item pronto (código de barras, foto, receita) ou { manual: nome, codigoBarras }.
 // "salvar" (opcional) troca o destino: por padrão grava no diário; o planejador grava no plano.
 export default function AdicionarAlimento({ refeicao, data, inicial, onClose, onSalvo, salvar, mensagemSalvo = "alimento_adicionado" }) {
   const { t, lang } = useTranslation();
@@ -53,12 +64,13 @@ export default function AdicionarAlimento({ refeicao, data, inicial, onClose, on
   const [ref, setRef] = useState(refeicao);
   const [modo, setModo] = useState("lista");
   const [aba, setAba] = useState("recentes");
-  const [query, setQuery] = useState(""); const [resultados, setResultados] = useState([]); const [buscando, setBuscando] = useState(false);
+  const [query, setQuery] = useState("");
   const [historico, setHistorico] = useState([]); const [meus, setMeus] = useState([]);
   const [base, setBase] = useState(null); const [unidade, setUnidade] = useState("g"); const [quantidade, setQuantidade] = useState("100");
   const [rapida, setRapida] = useState({ nome: "", calorias: "", proteinas: "", carboidratos: "", gorduras: "" });
-  const [novo, setNovo] = useState({ nome: "", calorias: "", proteinas: "", carboidratos: "", gorduras: "", salvar: true });
+  const [novo, setNovo] = useState(NOVO_VAZIO); const [extrasAbertos, setExtrasAbertos] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const { resultados, buscandoRede, consultaValida } = useBuscaAlimentos(query, lang, meus);
 
   const abrirPorcao = (b, un, qtd) => {
     const u = un && unidadesDisponiveis(b).includes(un) ? un : unidadePadrao(b);
@@ -67,7 +79,7 @@ export default function AdicionarAlimento({ refeicao, data, inicial, onClose, on
 
   useEffect(() => {
     if (inicial?.manual !== undefined) { setNovo(n => ({ ...n, nome: inicial.manual })); setModo("novo"); return; }
-    if (inicial) abrirPorcao(criarBase(inicial, inicial.unidadeKey === "unidade_100g" ? "100g" : "porcao"));
+    if (inicial) abrirPorcao(inicial.base || criarBase(inicial, inicial.unidadeKey === "unidade_100g" ? "100g" : "porcao"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -75,19 +87,6 @@ export default function AdicionarAlimento({ refeicao, data, inicial, onClose, on
     base44.entities.DiarioAlimentar.filter({}, "-created_date", 300).then(setHistorico).catch(() => {});
     base44.entities.AlimentoPersonalizado.filter({}, "-created_date", 100).then(setMeus).catch(() => {});
   }, []);
-
-  useEffect(() => {
-    if (query.trim().length < 2) { setResultados([]); setBuscando(false); return; }
-    const locais = lang === "pt" ? buscarAlimentosBrasileiros(query) : [];
-    setResultados(locais); setBuscando(true);
-    const timer = setTimeout(() => {
-      buscarProdutosPorNome(query, lang).then(api => {
-        const vistos = new Set(locais.map(l => l.nome.toLowerCase()));
-        setResultados([...locais, ...api.filter(p => !vistos.has(p.nome.toLowerCase()))]);
-      }).catch(() => {}).finally(() => setBuscando(false));
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [query, lang]);
 
   const recentes = useMemo(() => {
     const vistos = new Set(); const lista = [];
@@ -107,6 +106,7 @@ export default function AdicionarAlimento({ refeicao, data, inicial, onClose, on
     try {
       const registro = { data, refeicao: ref.value, ...dados };
       await (salvar ? salvar(registro) : criarAlimento(registro));
+      if (dados.base?.comunidadeId) contarUso(dados.base.comunidadeId);
       toast({ title: t(mensagemSalvo) });
       onSalvo?.();
       onClose();
@@ -124,34 +124,39 @@ export default function AdicionarAlimento({ refeicao, data, inicial, onClose, on
   };
   const salvarNovo = async () => {
     if (!novo.nome.trim() || !(Number(novo.calorias) >= 0) || novo.calorias === "") return;
-    const v = { nome: novo.nome.trim(), calorias: Math.round(Number(novo.calorias)), proteinas: Number(novo.proteinas) || 0, carboidratos: Number(novo.carboidratos) || 0, gorduras: Number(novo.gorduras) || 0 };
-    if (novo.salvar) base44.entities.AlimentoPersonalizado.create(v).catch(() => {});
-    abrirPorcao(criarBase(v, "porcao"), "porcao", 1);
+    const valoresNovo = { calorias: Math.round(Number(novo.calorias)), proteinas: Number(novo.proteinas) || 0, carboidratos: Number(novo.carboidratos) || 0, gorduras: Number(novo.gorduras) || 0 };
+    for (const [k] of EXTRAS_FORM) valoresNovo[k] = Number(novo[k]) || 0;
+    const gramas = Number(novo.gramas) > 0 ? Number(novo.gramas) : null;
+    const marca = novo.marca.trim();
+    const nome = marca ? `${novo.nome.trim()} (${marca})` : novo.nome.trim();
+    setSalvando(true);
+    if (novo.salvar) {
+      const { calorias, proteinas, carboidratos, gorduras, fibra, acucar, gordura_saturada, colesterol, sodio, potassio } = valoresNovo;
+      criarAlimentoPersonalizado({ nome, calorias, proteinas, carboidratos, gorduras, fibra, acucar, gordura_saturada, colesterol, sodio, potassio, gramas_porcao: gramas })
+        .then(m => m && setMeus(l => [m, ...l])).catch(() => {});
+    }
+    if (novo.compartilhar) {
+      const r = await compartilharAlimento({ nome: novo.nome, marca, codigoBarras: inicial?.codigoBarras, porcaoNome: novo.porcaoNome, gramasPorcao: gramas, valores: valoresNovo, lang }).catch(() => "erro");
+      if (r === "ok" || r === "implausivel") toast({ title: t(r === "ok" ? "compartilhado_obrigado" : "compartilhado_nao") });
+    }
+    setSalvando(false);
+    abrirPorcao(basePorPorcao({ nome, ...valoresNovo }, gramas), "porcao", 1);
   };
 
   const Voltar = () => <button onClick={() => setModo("lista")} className="flex items-center gap-1 text-sm text-zinc-400 mb-3"><ChevronLeft size={16} />{t("diario_voltar")}</button>;
+  const numero = (k, placeholder, cls = "") => <input key={k} type="number" inputMode="decimal" min="0" placeholder={placeholder} value={novo[k] ?? ""} onChange={e => setNovo(p => ({ ...p, [k]: e.target.value }))} className={`${campo} ${cls}`} />;
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-end" onClick={onClose}>
       <div className="w-full max-w-sm mx-auto bg-zinc-900 rounded-t-3xl p-5 max-h-[88vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         {modo === "porcao" && base && (<>
           {!inicial && <Voltar />}
-          <h3 className="font-bold text-lg text-zinc-50 mb-3">{base.nome}</h3>
+          <h3 className="font-bold text-lg text-zinc-50 mb-1">{base.nome}</h3>
+          <div className="mb-3 min-h-[1rem]"><EtiquetaFonte fonte={base.fonte} t={t} /></div>
           <SeletorRefeicao valor={ref} onChange={setRef} t={t} />
-          <div className="flex gap-2 mb-2">
-            <input type="number" inputMode="decimal" min="0" step={unidade === "g" ? "1" : "0.5"} value={quantidade} onChange={e => setQuantidade(e.target.value)} aria-label={t("diario_quantidade")} className={`${campo} flex-1 text-lg font-bold`} />
-            <div className="flex rounded-xl overflow-hidden border border-zinc-800">
-              {unidadesDisponiveis(base).map(u => (
-                <button key={u} onClick={() => { setUnidade(u); setQuantidade(String(quantidadePadrao(base, u))); }} className={`px-3 text-sm font-semibold ${unidade === u ? "bg-emerald-600 text-white" : "bg-zinc-950 text-zinc-400"}`}>{u === "g" ? "g" : t("porcao_singular")}</button>
-              ))}
-            </div>
-          </div>
-          <p className="text-xs text-zinc-500 mb-4 min-h-[1rem]">{unidade !== "g" ? descreverPorcao(t, base, unidade, quantidade, fmt) : ""}{base.porBase === "100g" && base.gramasPorcao ? `${unidade !== "g" ? " · " : ""}${t("porcao_singular")} = ${fmt(base.gramasPorcao)} g` : ""}</p>
-          <div className="grid grid-cols-4 gap-2 text-center mb-5">
-            {[["calorias", valores.calorias, ""], ["proteinas", valores.proteinas, "g"], ["carboidratos", valores.carboidratos, "g"], ["gorduras", valores.gorduras, "g"]].map(([k, v, u]) => (
-              <div key={k} className="bg-zinc-950 rounded-xl py-2"><div className="font-bold text-zinc-50 text-sm">{fmt(v)}{u}</div><div className="text-[10px] text-zinc-500">{t(k)}</div></div>
-            ))}
-          </div>
+          <SeletorPorcao base={base} unidade={unidade} quantidade={quantidade} onUnidade={setUnidade} onQuantidade={setQuantidade} t={t} fmt={fmt} />
+          <ResumoMacros valores={valores} t={t} fmt={fmt} />
+          <TabelaNutrientes valores={valores} t={t} fmt={fmt} />
           <button onClick={salvarPorcao} disabled={salvando || !(Number(quantidade) > 0)} className="w-full bg-emerald-600 text-white font-bold py-3 rounded-full disabled:opacity-50">{t("adicionar")}</button>
         </>)}
 
@@ -172,11 +177,22 @@ export default function AdicionarAlimento({ refeicao, data, inicial, onClose, on
           {inicial?.manual === undefined && <Voltar />}
           <h3 className="font-bold text-lg text-zinc-50 mb-1">{t("criar_alimento")}</h3>
           <p className="text-xs text-zinc-500 mb-3">{t("criar_alimento_desc")}</p>
+          {inicial?.codigoBarras && <p className="text-xs text-zinc-400 mb-3">{t("codigo_barras_label")}: <span className="font-mono text-zinc-200">{inicial.codigoBarras}</span></p>}
           <div className="space-y-3">
             <input placeholder={t("nome_alimento")} value={novo.nome} onChange={e => setNovo(p => ({ ...p, nome: e.target.value }))} className={campo} />
-            <div className="grid grid-cols-2 gap-2">{["calorias", "proteinas", "carboidratos", "gorduras"].map(k => <input key={k} type="number" inputMode="decimal" placeholder={k === "calorias" ? t("calorias") : `${t(k)} (g)`} value={novo[k]} onChange={e => setNovo(p => ({ ...p, [k]: e.target.value }))} className={campo} />)}</div>
+            <input placeholder={t("marca_opcional")} value={novo.marca} onChange={e => setNovo(p => ({ ...p, marca: e.target.value }))} className={campo} />
+            <div className="grid grid-cols-2 gap-2">
+              <input placeholder={t("porcao_nome_placeholder")} value={novo.porcaoNome} onChange={e => setNovo(p => ({ ...p, porcaoNome: e.target.value }))} className={`${campo} text-sm px-3`} />
+              {numero("gramas", t("porcao_gramas_placeholder"), "text-sm px-3")}
+            </div>
+            <div className="grid grid-cols-2 gap-2">{["calorias", "proteinas", "carboidratos", "gorduras"].map(k => numero(k, k === "calorias" ? `${t("calorias")} (kcal)` : `${t(k)} (g)`))}</div>
+            <button type="button" onClick={() => setExtrasAbertos(a => !a)} className="w-full flex items-center justify-center gap-1 text-xs font-semibold text-emerald-400 py-1">
+              {t(extrasAbertos ? "menos_nutrientes" : "mais_nutrientes")}<ChevronDown size={14} className={`transition-transform ${extrasAbertos ? "rotate-180" : ""}`} />
+            </button>
+            {extrasAbertos && <div className="grid grid-cols-2 gap-2">{EXTRAS_FORM.map(([k, rotulo, u]) => numero(k, `${t(rotulo)} (${u})`, "text-xs px-3"))}</div>}
             <label className="flex items-center gap-2 text-sm text-zinc-400"><input type="checkbox" checked={novo.salvar} onChange={e => setNovo(p => ({ ...p, salvar: e.target.checked }))} className="w-4 h-4 accent-emerald-600" /> {t("diario_salvar_reutilizar")}</label>
-            <button onClick={salvarNovo} disabled={!novo.nome.trim() || novo.calorias === ""} className="w-full bg-emerald-600 text-white font-bold py-3 rounded-full disabled:opacity-50">{t("continuar")}</button>
+            <label className="flex items-start gap-2 text-sm text-zinc-400"><input type="checkbox" checked={novo.compartilhar} onChange={e => setNovo(p => ({ ...p, compartilhar: e.target.checked }))} className="w-4 h-4 mt-0.5 accent-emerald-600" /><span>{t("compartilhar_comunidade")}<span className="block text-[11px] text-zinc-500">{t("compartilhar_comunidade_desc")}</span></span></label>
+            <button onClick={salvarNovo} disabled={salvando || !novo.nome.trim() || novo.calorias === ""} className="w-full bg-emerald-600 text-white font-bold py-3 rounded-full disabled:opacity-50">{t("continuar")}</button>
           </div>
         </>)}
 
@@ -185,12 +201,13 @@ export default function AdicionarAlimento({ refeicao, data, inicial, onClose, on
           <div className="relative mb-3"><Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" /><input autoFocus placeholder={t("diario_buscar_placeholder")} value={query} onChange={e => setQuery(e.target.value)} className={`${campo} pl-10`} /></div>
           <div className="grid grid-cols-2 gap-2 mb-3">
             <button onClick={() => setModo("rapida")} className="flex items-center justify-center gap-2 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-semibold text-zinc-200"><Zap size={16} className="text-amber-400" />{t("adicao_rapida")}</button>
-            <button onClick={() => setModo("novo")} className="flex items-center justify-center gap-2 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-semibold text-zinc-200"><Plus size={16} className="text-emerald-400" />{t("criar_alimento")}</button>
+            <button onClick={() => { setNovo({ ...NOVO_VAZIO, nome: query.trim() }); setModo("novo"); }} className="flex items-center justify-center gap-2 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-semibold text-zinc-200"><Plus size={16} className="text-emerald-400" />{t("criar_alimento")}</button>
           </div>
-          {query.trim().length >= 2 ? (<>
-            {buscando && <p className="text-sm text-zinc-500 text-center py-2">{t("busca_buscando")}</p>}
-            {!buscando && resultados.length === 0 && <p className="text-sm text-zinc-500 text-center py-4">{t("diario_nenhum_resultado")}</p>}
-            <div className="space-y-0.5">{resultados.map((r, i) => <Item key={i} nome={r.nome} detalhe={`${r.calorias} kcal/100 g`} onClick={() => abrirPorcao(criarBase(r, "100g"))} />)}</div>
+          {consultaValida ? (<>
+            <div className="space-y-0.5">{resultados.map((r, i) => { const b = baseDoItem(r); return <Item key={`${r.fonte}-${i}-${r.nome}`} nome={r.nome} detalhe={resumoItem(t, b, fmt)} fonte={r.fonte} t={t} onClick={() => abrirPorcao(b)} />; })}</div>
+            {buscandoRede && <p className="flex items-center justify-center gap-2 text-xs text-zinc-500 py-3"><Loader2 size={14} className="animate-spin" />{t("buscando_produtos")}</p>}
+            {!buscandoRede && resultados.length === 0 && <p className="text-sm text-zinc-500 text-center py-4">{t("diario_nenhum_resultado")}</p>}
+            <p className="text-[10px] text-zinc-600 text-center mt-3 leading-snug">{t("fontes_dados")}</p>
           </>) : (<>
             <div className="flex gap-1.5 mb-2">
               {[["recentes", "recentes_titulo"], ["frequentes", "frequentes_titulo"], ["meus", "meus_alimentos"]].map(([id, k]) => (
@@ -198,9 +215,9 @@ export default function AdicionarAlimento({ refeicao, data, inicial, onClose, on
               ))}
             </div>
             <div className="space-y-0.5 min-h-[8rem]">
-              {aba === "recentes" && (recentes.length ? recentes.map(r => <Item key={r.id} nome={r.alimento} detalhe={`${r.calorias} kcal`} onClick={() => abrirPorcao(baseDoRegistro(r), r.unidade, r.quantidade)} />) : <p className="text-sm text-zinc-500 text-center py-6">{t("lista_vazia_recentes")}</p>)}
-              {aba === "frequentes" && (frequentes.length ? frequentes.map(({ reg, vezes }) => <Item key={reg.id} nome={reg.alimento} detalhe={`${vezes}× · ${reg.calorias} kcal`} onClick={() => abrirPorcao(baseDoRegistro(reg), reg.unidade, reg.quantidade)} />) : <p className="text-sm text-zinc-500 text-center py-6">{t("lista_vazia_frequentes")}</p>)}
-              {aba === "meus" && (meus.length ? meus.map(m => <Item key={m.id} nome={m.nome} detalhe={`${m.calorias} kcal`} onClick={() => abrirPorcao(criarBase(m, "porcao"), "porcao", 1)} />) : <p className="text-sm text-zinc-500 text-center py-6">{t("meus_alimentos_vazio")}</p>)}
+              {aba === "recentes" && (recentes.length ? recentes.map(r => <Item key={r.id} nome={r.alimento} t={t} detalhe={`${r.calorias} kcal${r.quantidade && r.unidade ? ` · ${descreverPorcao(t, baseDoRegistro(r), r.unidade, r.quantidade, fmt)}` : ""}`} onClick={() => abrirPorcao(baseDoRegistro(r), r.unidade, r.quantidade)} />) : <p className="text-sm text-zinc-500 text-center py-6">{t("lista_vazia_recentes")}</p>)}
+              {aba === "frequentes" && (frequentes.length ? frequentes.map(({ reg, vezes }) => <Item key={reg.id} nome={reg.alimento} t={t} detalhe={`${vezes}× · ${reg.calorias} kcal`} onClick={() => abrirPorcao(baseDoRegistro(reg), reg.unidade, reg.quantidade)} />) : <p className="text-sm text-zinc-500 text-center py-6">{t("lista_vazia_frequentes")}</p>)}
+              {aba === "meus" && (meus.length ? meus.map(m => { const b = basePorPorcao(m, m.gramas_porcao); return <Item key={m.id} nome={m.nome} t={t} detalhe={resumoItem(t, b, fmt)} onClick={() => abrirPorcao(b)} />; }) : <p className="text-sm text-zinc-500 text-center py-6">{t("meus_alimentos_vazio")}</p>)}
             </div>
           </>)}
         </>)}
