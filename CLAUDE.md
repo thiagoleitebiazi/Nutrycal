@@ -41,6 +41,7 @@ Depois de cada alteração, sem precisar pedir confirmação:
 ## Variáveis de ambiente
 Lista completa em `.env.example`. Nunca commitar `.env*` (exceto `.env.example`).
 Em 2026-12-04, no ambiente Development da Vercel só existiam as do Supabase e do Stripe. Estas não estão configuradas em nenhum ambiente da Vercel, então as funções correspondentes não funcionam: `ANTHROPIC_API_KEY`, `FITBIT_*`, `GOOGLE_FIT_*`, `VITE_REVENUECAT_*`.
+Em 2026-12-06 foi criada `LEMBRETES_TOKEN` (Production) na Vercel; o mesmo valor precisa estar no segredo `LEMBRETES_TOKEN` do GitHub Actions para os lembretes saírem. Sem acesso direto ao banco (não há senha do Postgres nem token da API de gerenciamento do Supabase), as migrations continuam sendo rodadas pelo SQL Editor.
 
 ## Premium
 - **Hoje o Plus está oculto** (`VITE_PLUS_ATIVO` não definida → `PLUS_ATIVO = false` em `src/lib/plano.js`): nenhuma tela de assinatura aparece, `/premium` e `/checkout` redirecionam para o Início e todos os recursos ficam liberados, inclusive a foto no servidor. Para ligar: `VITE_PLUS_ATIVO=true` na Vercel e publicar de novo. Todo elemento novo de Plus deve respeitar essa chave.
