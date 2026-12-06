@@ -74,10 +74,19 @@ export async function buscarProdutoPorCodigo(barcode, lang = "pt") {
   return produto;
 }
 
+// Região do aparelho para o idioma do app ("pt-PT" → "PT"); vazio se não houver.
+export function paisDoAparelho(lang) {
+  const lista = typeof navigator !== "undefined" ? [...(navigator.languages || []), navigator.language].filter(Boolean) : [];
+  const doIdioma = lista.find(l => l.toLowerCase().startsWith(`${lang}-`));
+  const m = String(doIdioma || "").match(/^[a-z]{2,3}-([A-Za-z]{2})\b/);
+  return m ? m[1].toUpperCase() : "";
+}
+
 // Página de produtos de marca: { itens, temMais }.
 export async function buscarProdutosPagina(query, lang = "pt", pagina = 1) {
   if (!query || query.trim().length < 2) return { itens: [], temMais: false };
-  const res = await fetch(apiUrl(`/api/search-food?q=${encodeURIComponent(query)}&lang=${lang}&pagina=${pagina}`));
+  const pais = paisDoAparelho(lang);
+  const res = await fetch(apiUrl(`/api/search-food?q=${encodeURIComponent(query)}&lang=${lang}&pagina=${pagina}${pais ? `&pais=${pais}` : ""}`));
   if (!res.ok) throw new Error("Falha ao buscar alimentos.");
   const json = await res.json();
   const itens = (json.produtos || [])

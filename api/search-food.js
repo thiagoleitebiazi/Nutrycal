@@ -111,8 +111,19 @@ export default async function handler(req, res) {
   const termos = q.replace(/[:"'()[\]{}^~*?\\/!+&|<>=-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
   if (termos.length < 2) { res.status(200).json({ produtos: [] }); return; }
   const pagina = Math.min(5, Math.max(1, parseInt(req.query.pagina, 10) || 1));
-  // Produtos do país do idioma primeiro (o que a pessoa encontra no mercado), depois o resto.
-  const PAIS = { pt: "en:brazil", fr: "en:france", de: "en:germany" };
+  // Produtos do país da pessoa primeiro (o que ela encontra no mercado), depois o resto.
+  // O app manda a região do aparelho (pt-PT → PT, es-MX → MX); sem ela, vale o país
+  // mais comum do idioma.
+  const PAISES = {
+    BR: "brazil", PT: "portugal", AO: "angola", MZ: "mozambique", US: "united-states", GB: "united-kingdom", CA: "canada", AU: "australia",
+    NZ: "new-zealand", IE: "ireland", IN: "india", ZA: "south-africa", ES: "spain", MX: "mexico", AR: "argentina", CO: "colombia", CL: "chile",
+    PE: "peru", UY: "uruguay", PY: "paraguay", BO: "bolivia", EC: "ecuador", VE: "venezuela", CR: "costa-rica", GT: "guatemala", DO: "dominican-republic",
+    FR: "france", BE: "belgium", CH: "switzerland", LU: "luxembourg", MA: "morocco", DE: "germany", AT: "austria", IT: "italy", NL: "netherlands",
+  };
+  const PADRAO = { pt: "BR", fr: "FR", de: "DE", es: "ES" };
+  const sigla = String(req.query.pais || "").toUpperCase();
+  const pais = PAISES[sigla] || PAISES[PADRAO[lang]];
+  const filtroPais = pais ? `en:${pais}` : null;
   const campos = `code,product_name,product_name_${lang},brands,nutriments,serving_quantity,serving_quantity_unit`;
   const buscar = async (consulta, tamanho) => {
     const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(consulta)}&page_size=${tamanho}&page=${pagina}&langs=${lang}&fields=${campos}`;
@@ -123,12 +134,12 @@ export default async function handler(req, res) {
   };
   try {
     const [local, geral] = await Promise.all([
-      PAIS[lang] ? buscar(`${termos} countries:"${PAIS[lang]}"`, 30).catch(() => ({ hits: [], total: 0 })) : Promise.resolve({ hits: [], total: 0 }),
-      buscar(termos, PAIS[lang] ? 15 : 30),
+      filtroPais ? buscar(`${termos} countries:"${filtroPais}"`, 30).catch(() => ({ hits: [], total: 0 })) : Promise.resolve({ hits: [], total: 0 }),
+      buscar(termos, filtroPais ? 15 : 30),
     ]);
     const vistos = new Set();
     const produtos = [...local.hits, ...geral.hits].filter(p => !vistos.has(p.code) && vistos.add(p.code));
-    const temMais = pagina < 5 && (local.total > pagina * 30 || geral.total > pagina * (PAIS[lang] ? 15 : 30));
+    const temMais = pagina < 5 && (local.total > pagina * 30 || geral.total > pagina * (filtroPais ? 15 : 30));
     res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
     res.status(200).json({ produtos, temMais });
   } catch (err) {

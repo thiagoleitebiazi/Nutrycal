@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, Zap, Plus, ChevronLeft, ChevronDown, Loader2, Trash2 } from "lucide-react";
+import { Search, Zap, Plus, ChevronLeft, ChevronDown, Loader2, Trash2, Mic } from "lucide-react";
+import { useVoz } from "@/lib/voz";
+import { interpretarFala, porcaoDaFala } from "@/lib/fala";
 import { RefeicoesSalvas } from "@/lib/entidade";
 import { base44 } from "@/api/base44Client";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
@@ -73,8 +75,15 @@ export default function AdicionarAlimento({ refeicao, data, inicial, onClose, on
   const [salvando, setSalvando] = useState(false);
   const [salvas, setSalvas] = useState([]);
   const { resultados, buscandoRede, consultaValida, temMais, carregarMais } = useBuscaAlimentos(query, lang, meus);
-  // Abre com a última porção usada deste alimento, se houver.
-  const abrirComUltima = b => { const u = ultimaPorcao(historico, b); abrirPorcao(b, u?.unidade, u?.quantidade); };
+  // Busca por voz: "duas fatias de pão" busca "pão" e guarda a porção dita.
+  const [fala, setFala] = useState(null);
+  const voz = useVoz({
+    lang,
+    onTexto: texto => { const f = interpretarFala(texto); setFala(f.quantidade != null ? f : null); setQuery(f.termo); },
+    onErro: tipo => toast({ title: t(tipo === "permissao" ? "voz_sem_permissao" : "voz_falhou"), variant: "destructive" }),
+  });
+  // Abre com a porção dita por voz ou, se não houver, com a última usada deste alimento.
+  const abrirComUltima = b => { const u = porcaoDaFala(b, fala) || ultimaPorcao(historico, b); abrirPorcao(b, u?.unidade, u?.quantidade); };
 
   const abrirPorcao = (b, un, qtd) => {
     const u = un && unidadesDisponiveis(b).includes(un) ? un : unidadePadrao(b);
@@ -216,7 +225,16 @@ export default function AdicionarAlimento({ refeicao, data, inicial, onClose, on
 
         {modo === "lista" && (<>
           <h3 className="font-bold text-lg text-zinc-50 mb-3">{t("adicionar")} · {t(ref.key)}</h3>
-          <div className="relative mb-3"><Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" /><input autoFocus placeholder={t("diario_buscar_placeholder")} value={query} onChange={e => setQuery(e.target.value)} className={`${campo} pl-10`} /></div>
+          <div className="relative mb-3">
+            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
+            <input autoFocus placeholder={voz.ouvindo ? t("voz_ouvindo") : t("diario_buscar_placeholder")} value={query} onChange={e => { setQuery(e.target.value); setFala(null); }} className={`${campo} pl-10 ${voz.disponivel ? "pr-12" : ""}`} />
+            {voz.disponivel && (
+              <button type="button" onClick={voz.ouvindo ? voz.parar : voz.iniciar} aria-label={t(voz.ouvindo ? "voz_parar" : "voz_buscar")} aria-pressed={voz.ouvindo}
+                className={`absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center transition-colors ${voz.ouvindo ? "bg-emerald-600 text-white animate-pulse" : "text-zinc-400 hover:text-emerald-400"}`}>
+                <Mic size={18} />
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-2 mb-3">
             <button onClick={() => setModo("rapida")} className="flex items-center justify-center gap-2 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-semibold text-zinc-200"><Zap size={16} className="text-amber-400" />{t("adicao_rapida")}</button>
             <button onClick={() => { setNovo({ ...NOVO_VAZIO, nome: query.trim() }); setModo("novo"); }} className="flex items-center justify-center gap-2 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-semibold text-zinc-200"><Plus size={16} className="text-emerald-400" />{t("criar_alimento")}</button>

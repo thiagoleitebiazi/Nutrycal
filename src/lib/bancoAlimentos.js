@@ -4,16 +4,21 @@
 //         e TACO 4ª ed. (NEPA/Unicamp), ~600 alimentos e ingredientes crus/cozidos
 //   en  → USDA FoodData Central: FNDDS (alimentos "como consumidos", ~5,4 mil) e
 //         SR Legacy (ingredientes e redes de restaurante dos EUA, ~7,7 mil)
-// Os arquivos ficam em public/dados e são gerados por scripts/gerar-banco-alimentos.mjs.
+//   fr  → CIQUAL 2025 (Anses), ~3,5 mil alimentos (Etalab 2.0)
+//   de  → Schweizer Nährwertdatenbank (BLV), ~1,2 mil, com sinônimos do alemão padrão
+//   es  → USDA (não há tabela espanhola de uso livre em software)
+// Os arquivos ficam em public/dados e são gerados por scripts/gerar-banco-alimentos.mjs
+// (pt, en) e scripts/gerar-banco-europa.mjs (fr, de).
 // Valores por 100 g; "medidas" traz as medidas caseiras em gramas.
 
-const ARQUIVOS = { pt: "alimentos-pt.json", en: "alimentos-en.json" };
+const ARQUIVOS = { pt: "alimentos-pt.json", en: "alimentos-en.json", fr: "alimentos-fr.json", de: "alimentos-de.json" };
 const carregados = {};
 
-export const tabelaDoIdioma = lang => (lang === "pt" ? "pt" : "en");
+export const tabelaDoIdioma = lang => (ARQUIVOS[lang] ? lang : "en");
 
-// Minúsculas, sem acentos e só letras/números: "Pão-de-Açúcar" → "pao de acucar".
-export const normalizar = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+// Minúsculas, sem acentos e só letras/números: "Pão-de-Açúcar" → "pao de acucar",
+// "Weißbrot" → "weissbrot", "Œuf" → "oeuf".
+export const normalizar = s => String(s || "").toLowerCase().replace(/ß/g, "ss").replace(/œ/g, "oe").replace(/æ/g, "ae").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
 export function preparar(dados) {
   const i = Object.fromEntries(dados.campos.map((c, n) => [c, n]));
@@ -83,7 +88,14 @@ export function buscarNaLista(lista, consulta, limite = 25) {
   return achados.slice(0, limite).map(([, item]) => item);
 }
 
+// Francês e alemão têm tabelas menores: com poucos resultados, completa com a do USDA.
+const MINIMO_ANTES_DO_USDA = 5;
+
 export async function buscarAlimentosTabela(consulta, lang, limite = 25) {
   if (normalizar(consulta).length < 2) return [];
-  return buscarNaLista(await carregarTabela(lang), consulta, limite);
+  const achados = buscarNaLista(await carregarTabela(lang), consulta, limite);
+  const chave = tabelaDoIdioma(lang);
+  if (chave === "pt" || chave === "en" || achados.length >= MINIMO_ANTES_DO_USDA) return achados;
+  const extras = await carregarTabela("en").then(l => buscarNaLista(l, consulta, limite - achados.length)).catch(() => []);
+  return [...achados, ...extras];
 }
