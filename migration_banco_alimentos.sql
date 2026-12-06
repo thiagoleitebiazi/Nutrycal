@@ -67,3 +67,22 @@ LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
 $$;
 REVOKE ALL ON FUNCTION usar_alimento_comunidade(UUID) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION usar_alimento_comunidade(UUID) TO authenticated;
+
+-- Refeições salvas ("Minhas refeições"): um conjunto de alimentos para registrar de uma vez.
+-- Até rodar, ficam guardadas no aparelho (src/lib/entidade.js).
+CREATE TABLE IF NOT EXISTS refeicoes_salvas (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
+  nome TEXT NOT NULL CHECK (char_length(nome) BETWEEN 1 AND 80),
+  itens JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_date TIMESTAMPTZ DEFAULT now()
+);
+ALTER TABLE refeicoes_salvas ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "rs_sel" ON refeicoes_salvas;
+DROP POLICY IF EXISTS "rs_ins" ON refeicoes_salvas;
+DROP POLICY IF EXISTS "rs_upd" ON refeicoes_salvas;
+DROP POLICY IF EXISTS "rs_del" ON refeicoes_salvas;
+CREATE POLICY "rs_sel" ON refeicoes_salvas FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "rs_ins" ON refeicoes_salvas FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "rs_upd" ON refeicoes_salvas FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "rs_del" ON refeicoes_salvas FOR DELETE USING (auth.uid() = user_id);

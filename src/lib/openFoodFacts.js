@@ -5,9 +5,18 @@ const um = v => Math.round((Number(v) || 0) * 10) / 10;
 const mg = v => Math.round((Number(v) || 0) * 1000); // g → mg
 const mgDecimal = v => Math.round((Number(v) || 0) * 10000) / 10; // g → mg com 1 casa
 
+// A busca devolve a marca como lista de etiquetas (["xx:tio-lauterio"]); a ficha
+// do produto, como texto ("Camil, Outra"). Fica só a primeira, legível.
+export function primeiraMarca(brands) {
+  const bruta = Array.isArray(brands) ? brands[0] : String(brands || "").split(",")[0];
+  const s = String(bruta || "").replace(/^[a-z]{2}:/, "").trim();
+  if (s && s === s.toLowerCase()) return s.split(/[-\s]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
+  return s;
+}
+
 function mapProduto(p, barcode, lang = "pt") {
   const n = p.nutriments || {};
-  const marca = (p.brands || "").split(",")[0].trim();
+  const marca = primeiraMarca(p.brands);
   let nome = p[`product_name_${lang}`] || p.product_name_pt || p.product_name || p.generic_name || `Produto ${barcode || ""}`;
   if (marca && !nome.toLowerCase().includes(marca.toLowerCase())) nome = `${nome} (${marca})`;
   return {
@@ -63,6 +72,19 @@ export async function buscarProdutoPorCodigo(barcode, lang = "pt") {
   if (daComunidade) return { ...daComunidade, barcode: codigo };
   if (!produto && (!res || (!res.ok && res.status !== 404))) throw new Error("Falha ao consultar o produto.");
   return produto;
+}
+
+// Página de produtos de marca: { itens, temMais }.
+export async function buscarProdutosPagina(query, lang = "pt", pagina = 1) {
+  if (!query || query.trim().length < 2) return { itens: [], temMais: false };
+  const res = await fetch(apiUrl(`/api/search-food?q=${encodeURIComponent(query)}&lang=${lang}&pagina=${pagina}`));
+  if (!res.ok) throw new Error("Falha ao buscar alimentos.");
+  const json = await res.json();
+  const itens = (json.produtos || [])
+    .filter(p => (p[`product_name_${lang}`] || p.product_name) && p.nutriments && (p.nutriments["energy-kcal_100g"] || p.nutriments["energy_100g"]))
+    .map(p => mapProduto(p, p.code, lang))
+    .filter(p => p.calorias > 0);
+  return { itens, temMais: !!json.temMais };
 }
 
 export async function buscarProdutosPorNome(query, lang = "pt") {

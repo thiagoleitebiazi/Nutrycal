@@ -60,7 +60,7 @@ Em 2026-12-04, no ambiente Development da Vercel só existiam as do Supabase e d
 - `migration_fase3.sql`: `plano_refeicoes`, `feed_publicacoes`/`feed_curtidas`/`feed_comentarios`, `mensagens` e a função `sao_amigos` (regras de acesso só entre amigos). Até rodar, o planejador fica no aparelho e feed/mensagens mostram "disponível em breve" (`src/lib/social.js` lança `SocialIndisponivel`).
 - `migration_fase2.sql`: tabelas `registro_medidas`, `fotos_evolucao` (+ bucket privado `fotos-evolucao` no Storage) e `lembretes`. Até rodar, medidas e horários de lembretes ficam no aparelho (`src/lib/entidade.js`), fotos ficam no IndexedDB (`src/lib/fotosEvolucao.js`) e os lembretes não são enviados.
 - `migration_diario_porcoes.sql`: colunas `quantidade`/`unidade`/`base` (diário), `series`/`repeticoes`/`carga_kg` (exercício) e `meta_agua` (perfil). Até rodar, `src/lib/registros.js` grava sem elas (PGRST204 → repete sem as colunas) e a meta de água fica no aparelho.
-- `migration_banco_alimentos.sql`: tabela `alimentos_comunidade` (+ função `usar_alimento_comunidade`) e colunas de nutrientes extras (`gordura_trans`/`_mono`/`_poli`, `calcio`, `ferro`, `vitamina_a`, `vitamina_c`) no diário e no plano. Até rodar, a busca usa só as tabelas oficiais e o Open Food Facts, alimentos criados ficam só em "Meus alimentos" e `registros.js` grava sem os nutrientes extras.
+- `migration_banco_alimentos.sql`: tabelas `alimentos_comunidade` (+ função `usar_alimento_comunidade`) e `refeicoes_salvas` (até rodar, ficam no aparelho) e colunas de nutrientes extras (`gordura_trans`/`_mono`/`_poli`, `calcio`, `ferro`, `vitamina_a`, `vitamina_c`) no diário e no plano. Até rodar, a busca usa só as tabelas oficiais e o Open Food Facts, alimentos criados ficam só em "Meus alimentos" e `registros.js` grava sem os nutrientes extras.
 - Auth em produção: `mailer_autoconfirm = true` (cadastro entra direto, sem confirmar e-mail).
 
 ## Testes de interface
@@ -72,9 +72,11 @@ Funcionalidades equivalentes são permitidas; a expressão segue o prompt de ide
 ## Banco de alimentos
 A busca (`src/lib/useBuscaAlimentos.js`, usada no Diário, Planejador e Receitas) junta, nesta ordem:
 1. Meus alimentos.
-2. Tabela oficial do idioma, buscada no aparelho (`src/lib/bancoAlimentos.js`): `public/dados/alimentos-pt.json` (IBGE POF 2008-2009: ~2 mil alimentos e preparações com 11 mil medidas caseiras) para pt, e `alimentos-en.json` (USDA FNDDS, ~5,4 mil, CC0) para os outros idiomas. Os arquivos são gerados por `scripts/gerar-banco-alimentos.mjs` (instruções no topo do script; acentos, sinônimos como "pão francês" → "Pão de sal" e os alimentos em destaque ficam lá).
+2. Tabela oficial do idioma, buscada no aparelho (`src/lib/bancoAlimentos.js`): `public/dados/alimentos-pt.json` para pt: IBGE POF 2008-2009 (~2 mil alimentos e preparações, 11 mil medidas caseiras) e TACO 4ª ed. (~600 ingredientes, com as medidas do IBGE quando o alimento e o preparo coincidem). `alimentos-en.json` para os outros idiomas: USDA FNDDS (~5,4 mil) e SR Legacy (~7,7 mil, inclui redes de restaurante dos EUA), CC0. Os arquivos são gerados por `scripts/gerar-banco-alimentos.mjs` (instruções no topo do script; acentos, sinônimos como "pão francês" → "Pão de sal" e os alimentos em destaque ficam lá).
 3. Comunidade NutryCal (`src/lib/comunidade.js`, tabela `alimentos_comunidade`): o que as pessoas criam e marcam para compartilhar. Valores implausíveis (calorias × macros) não são publicados.
-4. Produtos de marca do Open Food Facts (`/api/search-food`).
+4. Produtos de marca do Open Food Facts (`/api/search-food`, com `pagina` para "Ver mais produtos"). Em pt/fr/de vêm primeiro os vendidos no país (`countries:"en:brazil"` etc.). A busca devolve `brands` como lista de etiquetas (`["xx:camil"]`): `primeiraMarca()` em `openFoodFacts.js` trata os dois formatos.
+
+Ao abrir um resultado, a porção sugerida é a última usada para aquele alimento (`ultimaPorcao`). Refeições salvas ("Salvar refeição" no Diário, aba Refeições ao adicionar) ficam em `refeicoes_salvas`, com reserva no aparelho.
 
 O código de barras procura no Open Food Facts e depois na comunidade. Se não achar em nenhum, abre o cadastro com o código, que vai para a comunidade. As porções (`src/lib/porcoes.js`) aceitam gramas, ml, porção da embalagem e medidas caseiras (`m0`, `m1`… em `base.medidas`). A fonte dos dados aparece no rodapé da busca: IBGE pede citação e o Open Food Facts é ODbL.
 

@@ -1,7 +1,9 @@
 // Tabelas oficiais de composição de alimentos, buscadas no próprio aparelho:
 //   pt  → IBGE, POF 2008-2009 (Tabela de Composição Nutricional dos Alimentos
-//         Consumidos no Brasil + Tabela de Medidas Referidas), ~2 mil alimentos e preparações
-//   en  → USDA FoodData Central, FNDDS (alimentos "como consumidos"), ~5,4 mil
+//         Consumidos no Brasil + Tabela de Medidas Referidas), ~2 mil alimentos e preparações,
+//         e TACO 4ª ed. (NEPA/Unicamp), ~600 alimentos e ingredientes crus/cozidos
+//   en  → USDA FoodData Central: FNDDS (alimentos "como consumidos", ~5,4 mil) e
+//         SR Legacy (ingredientes e redes de restaurante dos EUA, ~7,7 mil)
 // Os arquivos ficam em public/dados e são gerados por scripts/gerar-banco-alimentos.mjs.
 // Valores por 100 g; "medidas" traz as medidas caseiras em gramas.
 
@@ -18,12 +20,15 @@ export function preparar(dados) {
   return dados.itens.map(linha => {
     const item = { fonte: dados.fonte, unidadeKey: "unidade_100g" };
     for (const c of dados.campos) if (c !== "sinonimos") item[c] = linha[i[c]];
+    item.fonte = item.fonte || dados.fonte; // TACO e IBGE dividem o arquivo em português
     item.medidas = (item.medidas || []).map(([nome, g]) => ({ nome, g }));
     const nome = normalizar(item.nome);
     item._nome = nome;
     item._palavras = nome.split(" ");
     // Nome sem o que vem entre parênteses e sem o preparo: "Arroz (polido...), cozido" → "arroz"
-    item._essencial = normalizar(item.nome.split(",")[0].replace(/\(.*?\)/g, " "));
+    // A TACO nomeia em níveis ("Ovo, de galinha, inteiro, cru"): o essencial são os dois primeiros.
+    const partes = item.nome.replace(/\(.*?\)/g, " ").split(",");
+    item._essencial = normalizar(item.fonte === "TACO" ? partes.slice(0, 2).join(" ") : partes[0]);
     item._tamanho = normalizar(item.nome.replace(/\(.*?\)/g, " ")).split(" ").length;
     item._extras = normalizar(linha[i.sinonimos]).split(" ").filter(Boolean);
     return item;
@@ -60,6 +65,7 @@ export function pontuar(item, toks, consulta) {
   if (item._palavras[0] === toks[0]) pontos += 18;
   else if (item._palavras[0].startsWith(toks[0])) pontos += 10;
   if (item.destaque) pontos += 12; // alimentos básicos do dia a dia
+  if (item.fonte === "TACO") pontos -= 3; // ingredientes: depois dos pratos como consumidos
   // Nomes mais curtos e sem preparo (a forma "padrão") primeiro.
   pontos -= item._tamanho * 1.5;
   if (!item.nome.includes(",")) pontos += 3;

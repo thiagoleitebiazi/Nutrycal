@@ -1,6 +1,7 @@
 import { base44 } from "@/api/base44Client";
 
 import { PlanoRefeicoes } from "@/lib/entidade";
+import { NUTRIENTES } from "@/lib/porcoes";
 
 // Colunas novas, em grupos por migration. Enquanto a migration não for rodada,
 // o banco recusa esses campos: gravamos sem o grupo da coluna recusada e lembramos disso.
@@ -48,6 +49,16 @@ export const atualizarAlimento = (id, dados) => comFallback("diario_alimentar", 
 export const criarExercicio = dados => comFallback("registro_exercicio", d => base44.entities.RegistroExercicio.create(d), dados);
 export const criarAlimentoPersonalizado = dados => comFallback("alimentos_personalizados", d => base44.entities.AlimentoPersonalizado.create(d), dados);
 export const criarItemPlano = dados => comFallback("plano_refeicoes", d => PlanoRefeicoes.create(d), dados);
+
+// Só o que importa de um registro para guardar numa refeição salva.
+export function itemDeRefeicaoSalva(r) {
+  const item = { alimento: r.alimento };
+  for (const k of NUTRIENTES) if (r[k] != null) item[k] = r[k];
+  if (r.quantidade != null) item.quantidade = r.quantidade;
+  if (r.unidade) item.unidade = r.unidade;
+  if (r.base) item.base = r.base;
+  return item;
+}
 
 // Copia registros (de outra data/refeição) para a data e refeição informadas.
 export async function copiarAlimentos(registros, data, refeicao) {

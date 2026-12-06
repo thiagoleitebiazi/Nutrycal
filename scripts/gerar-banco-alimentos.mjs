@@ -5,17 +5,20 @@
 //      IBGE POF 2008-2009 (https://ftp.ibge.gov.br/Orcamentos_Familiares/Pesquisa_de_Orcamentos_Familiares_2008_2009/)
 //        - Tabelas_de_Composicao_Nutricional_dos_Alimentos_Consumidos_no_Brasil/tabelacompleta.zip
 //        - Tabela_de_Medidas_Referidas_para_os_Alimentos_Consumidos_no_Brasil/tabelamedidas_bd.zip
-//      USDA FoodData Central, Survey (FNDDS), JSON (https://fdc.nal.usda.gov/download-datasets)
-//        - FoodData_Central_survey_food_json_2024-10-31.zip
+//      USDA FoodData Central (https://fdc.nal.usda.gov/download-datasets)
+//        - FoodData_Central_survey_food_json_2024-10-31.zip (FNDDS, JSON)
+//        - FoodData_Central_sr_legacy_food_csv_2018-04.zip (SR Legacy, CSV; passe a pasta descompactada)
+//      TACO 4ª edição (NEPA/Unicamp), planilha original "Taco_4a_edicao_2011.xls"
+//        (cópia em https://github.com/raulfdm/taco-api/tree/main/references)
 //   2. Tenha o pacote xlsx (SheetJS) em algum lugar e rode:
 //      XLSX_PATH=/caminho/node_modules/xlsx/xlsx.mjs node scripts/gerar-banco-alimentos.mjs \
-//        tabelacompleta.xls tabelamedidas_bd.xls surveyDownload.json
+//        tabelacompleta.xls tabelamedidas_bd.xls surveyDownload.json Taco_4a_edicao_2011.xls pasta_sr_legacy
 //
-// Licenças: IBGE permite reproduzir citando a fonte; USDA FoodData Central é CC0.
+// Licenças: IBGE e TACO permitem reproduzir citando a fonte; USDA FoodData Central é CC0.
 import * as fs from "fs";
 import { pathToFileURL } from "url";
 
-const [arqComp, arqMed, arqUsda] = process.argv.slice(2);
+const [arqComp, arqMed, arqUsda, arqTaco, dirSr] = process.argv.slice(2);
 const XLSX = await import(process.env.XLSX_PATH ? pathToFileURL(process.env.XLSX_PATH).href : "xlsx");
 XLSX.set_fs(fs);
 
@@ -183,15 +186,119 @@ function gerarUsda() {
   return itens;
 }
 
+// ---------- TACO 4ª edição (NEPA/Unicamp) ----------
+// Ingredientes e alimentos crus/cozidos que a tabela do IBGE não separa. Valores
+// "Tr" (traço), "NA" e "*" viram 0. Sem medidas caseiras próprias: aproveita as do
+// IBGE quando o alimento e o preparo coincidem.
+const tacoNum = v => (typeof v === "number" && isFinite(v) ? v : 0);
+const sem = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const PREPAROS = [["cru", /\b(cru|crua|crus|cruas)\b/], ["cozido", /\bcozid[oa]s?\b/], ["frito", /\bfrit[oa]s?\b/], ["assado", /\bassad[oa]s?\b/],
+  ["grelhado", /\bgrelhad[oa]s?\b/], ["refogado", /\brefogad[oa]s?\b/]];
+const preparoDe = nome => (PREPAROS.find(([, re]) => re.test(sem(nome))) || [null])[0];
+
+function gerarTaco(ibge) {
+  const wb = XLSX.readFile(arqTaco);
+  const linhas = n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: "" }).filter(r => typeof r[0] === "number" && typeof r[1] === "string" && r[1].trim());
+  const [abaCmv, abaAg] = wb.SheetNames;
+  const ag = new Map(linhas(abaAg).map(r => [r[0], r]));
+  // Medidas do IBGE por "nome essencial" + preparo.
+  const medidasIbge = new Map();
+  for (const it of ibge) {
+    const essencial = sem(it[0].split(",")[0].replace(/\(.*?\)/g, " "));
+    const chave = `${essencial}|${preparoDe(it[0]) || ""}`;
+    if (it[18].length && !medidasIbge.has(chave)) medidasIbge.set(chave, it[18]);
+  }
+  const itens = []; const vistos = new Set();
+  for (const r of linhas(abaCmv)) {
+    if (vistos.has(r[0]) || typeof r[3] !== "number") continue; vistos.add(r[0]);
+    const nome = r[1].trim().replace(/\s+/g, " ");
+    const a = ag.get(r[0]) || [];
+    const essencial = sem(nome.split(",")[0]);
+    const medidas = medidasIbge.get(`${essencial}|${preparoDe(nome) || ""}`) || [];
+    itens.push([
+      nome,
+      Math.round(tacoNum(r[3])), r1(tacoNum(r[5])), r1(tacoNum(r[8])), r1(tacoNum(r[6])),
+      r1(tacoNum(r[9])), 0, r1(tacoNum(a[2])), Math.round(tacoNum(r[7])), Math.round(tacoNum(r[17])), Math.round(tacoNum(r[18])),
+      r1(tacoNum(a[23]) + tacoNum(a[24])), r1(tacoNum(a[3])), r1(tacoNum(a[4])), Math.round(tacoNum(r[11])), r1(tacoNum(r[16])), Math.round(tacoNum(r[23])), r1(tacoNum(r[28])),
+      medidas, null, null, 0, "TACO",
+    ]);
+  }
+  return itens;
+}
+
+// ---------- USDA SR Legacy (CSV) ----------
+// Ingredientes, alimentos crus e redes de restaurante dos EUA.
+function lerCsv(arq) {
+  const texto = fs.readFileSync(arq, "utf8");
+  const linhas = []; let campo = ""; let linha = []; let aspas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (aspas) { if (c === '"') { if (texto[i + 1] === '"') { campo += '"'; i++; } else aspas = false; } else campo += c; continue; }
+    if (c === '"') aspas = true;
+    else if (c === ",") { linha.push(campo); campo = ""; }
+    else if (c === "\n") { linha.push(campo); linhas.push(linha); linha = []; campo = ""; }
+    else if (c !== "\r") campo += c;
+  }
+  if (campo || linha.length) { linha.push(campo); linhas.push(linha); }
+  const [cab, ...resto] = linhas;
+  return resto.filter(l => l.length > 1).map(l => Object.fromEntries(cab.map((k, i) => [k, l[i]])));
+}
+
+function gerarSrLegacy() {
+  const pasta = fs.readdirSync(dirSr).find(d => fs.statSync(`${dirSr}/${d}`).isDirectory());
+  const base = pasta ? `${dirSr}/${pasta}` : dirSr;
+  const N = { kcal: "1008", prot: "1003", gord: "1004", carb: "1005", fibra: "1079", acucar: "2000", sat: "1258", col: "1253", na: "1093", k: "1092",
+    trans: "1257", mono: "1292", poli: "1293", ca: "1087", fe: "1089", vitA: "1106", vitC: "1162" };
+  const usados = new Set(Object.values(N));
+  const nut = new Map();
+  for (const r of lerCsv(`${base}/food_nutrient.csv`)) {
+    if (!usados.has(r.nutrient_id)) continue;
+    if (!nut.has(r.fdc_id)) nut.set(r.fdc_id, {});
+    nut.get(r.fdc_id)[r.nutrient_id] = Number(r.amount);
+  }
+  const unidades = new Map(lerCsv(`${base}/measure_unit.csv`).map(u => [u.id, u.name]));
+  const porcoes = new Map();
+  for (const p of lerCsv(`${base}/food_portion.csv`)) {
+    const g = Number(p.gram_weight); const qtd = Number(p.amount) || 1;
+    if (!(g > 0)) continue;
+    const un = p.measure_unit_id !== "9999" ? unidades.get(p.measure_unit_id) : "";
+    const nome = [un, p.modifier].filter(Boolean).join(", ").trim();
+    if (!nome) continue;
+    if (!porcoes.has(p.fdc_id)) porcoes.set(p.fdc_id, []);
+    porcoes.get(p.fdc_id).push([nome, r1(g / qtd), Number(p.seq_num) || 0]);
+  }
+  const itens = [];
+  for (const f of lerCsv(`${base}/food.csv`)) {
+    const v = nut.get(f.fdc_id);
+    if (!v || v[N.kcal] == null) continue;
+    const g = k => num(v[N[k]]);
+    const lista = []; const vistos = new Set();
+    for (const [nome, gramas] of (porcoes.get(f.fdc_id) || []).sort((a, b) => a[2] - b[2])) { if (vistos.has(nome)) continue; vistos.add(nome); lista.push([nome, gramas]); if (lista.length >= 10) break; }
+    itens.push([
+      f.description,
+      Math.round(g("kcal")), r1(g("prot")), r1(g("carb")), r1(g("gord")),
+      r1(g("fibra")), r1(g("acucar")), r1(g("sat")), Math.round(g("col")), Math.round(g("na")), Math.round(g("k")),
+      r1(g("trans")), r1(g("mono")), r1(g("poli")), Math.round(g("ca")), r1(g("fe")), Math.round(g("vitA")), r1(g("vitC")),
+      lista, null, null, 0, null,
+    ]);
+  }
+  return itens;
+}
+
 const CAMPOS = ["nome", "calorias", "proteinas", "carboidratos", "gorduras", "fibra", "acucar", "gordura_saturada", "colesterol", "sodio", "potassio",
-  "gordura_trans", "gordura_mono", "gordura_poli", "calcio", "ferro", "vitamina_a", "vitamina_c", "medidas", "ml", "sinonimos", "destaque"];
+  "gordura_trans", "gordura_mono", "gordura_poli", "calcio", "ferro", "vitamina_a", "vitamina_c", "medidas", "ml", "sinonimos", "destaque", "fonte"];
 
 fs.mkdirSync("public/dados", { recursive: true });
-const pt = gerarIbge();
-fs.writeFileSync("public/dados/alimentos-pt.json", JSON.stringify({ fonte: "IBGE", versao: "POF 2008-2009", campos: CAMPOS, itens: pt }));
-console.log("pt", pt.length);
+const ibge = gerarIbge().map(i => [...i, null]);
+const taco = arqTaco ? gerarTaco(ibge) : [];
+const pt = [...ibge, ...taco];
+fs.writeFileSync("public/dados/alimentos-pt.json", JSON.stringify({ fonte: "IBGE", versao: "POF 2008-2009 + TACO 4ª ed.", campos: CAMPOS, itens: pt }));
+console.log("pt", ibge.length, "IBGE +", taco.length, "TACO (", taco.filter(t => t[18].length).length, "com medidas )");
 if (arqUsda) {
-  const en = gerarUsda();
-  fs.writeFileSync("public/dados/alimentos-en.json", JSON.stringify({ fonte: "USDA", versao: "FNDDS 2021-2023", campos: CAMPOS, itens: en }));
-  console.log("en", en.length);
+  const fndds = gerarUsda().map(i => [...i, null]);
+  const vistos = new Set(fndds.map(i => i[0].toLowerCase()));
+  const sr = dirSr ? gerarSrLegacy().filter(i => !vistos.has(i[0].toLowerCase())) : [];
+  const en = [...fndds, ...sr];
+  fs.writeFileSync("public/dados/alimentos-en.json", JSON.stringify({ fonte: "USDA", versao: "FNDDS 2021-2023 + SR Legacy", campos: CAMPOS, itens: en }));
+  console.log("en", fndds.length, "FNDDS +", sr.length, "SR Legacy");
 }

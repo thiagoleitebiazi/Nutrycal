@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, Zap, Plus, ChevronLeft, ChevronDown, Loader2 } from "lucide-react";
+import { Search, Zap, Plus, ChevronLeft, ChevronDown, Loader2, Trash2 } from "lucide-react";
+import { RefeicoesSalvas } from "@/lib/entidade";
 import { base44 } from "@/api/base44Client";
 import { useTranslation } from "@/lib/i18n/LanguageContext";
 import { useToast } from "@/components/ui/use-toast";
 import { criarBase, baseDoRegistro, basePorPorcao, unidadesDisponiveis, unidadePadrao, quantidadePadrao, calcular, descreverPorcao } from "@/lib/porcoes";
 import { criarAlimento, criarAlimentoPersonalizado } from "@/lib/registros";
 import { compartilharAlimento, contarUso } from "@/lib/comunidade";
-import { useBuscaAlimentos, baseDoItem } from "@/lib/useBuscaAlimentos";
+import { useBuscaAlimentos, baseDoItem, ultimaPorcao } from "@/lib/useBuscaAlimentos";
 import { formatarNumero } from "@/lib/units";
 import { SeletorPorcao, ResumoMacros, TabelaNutrientes, EtiquetaFonte, LINHAS_NUTRIENTES } from "@/components/PorcaoAlimento";
 
@@ -70,7 +71,10 @@ export default function AdicionarAlimento({ refeicao, data, inicial, onClose, on
   const [rapida, setRapida] = useState({ nome: "", calorias: "", proteinas: "", carboidratos: "", gorduras: "" });
   const [novo, setNovo] = useState(NOVO_VAZIO); const [extrasAbertos, setExtrasAbertos] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  const { resultados, buscandoRede, consultaValida } = useBuscaAlimentos(query, lang, meus);
+  const [salvas, setSalvas] = useState([]);
+  const { resultados, buscandoRede, consultaValida, temMais, carregarMais } = useBuscaAlimentos(query, lang, meus);
+  // Abre com a última porção usada deste alimento, se houver.
+  const abrirComUltima = b => { const u = ultimaPorcao(historico, b); abrirPorcao(b, u?.unidade, u?.quantidade); };
 
   const abrirPorcao = (b, un, qtd) => {
     const u = un && unidadesDisponiveis(b).includes(un) ? un : unidadePadrao(b);
@@ -86,6 +90,7 @@ export default function AdicionarAlimento({ refeicao, data, inicial, onClose, on
   useEffect(() => {
     base44.entities.DiarioAlimentar.filter({}, "-created_date", 300).then(setHistorico).catch(() => {});
     base44.entities.AlimentoPersonalizado.filter({}, "-created_date", 100).then(setMeus).catch(() => {});
+    RefeicoesSalvas.filter({}, "-created_date", 50).then(setSalvas).catch(() => {});
   }, []);
 
   const recentes = useMemo(() => {
@@ -113,6 +118,17 @@ export default function AdicionarAlimento({ refeicao, data, inicial, onClose, on
     } catch { toast({ title: t("erro_salvar") }); } finally { setSalvando(false); }
   };
 
+  // Refeição salva: registra todos os itens de uma vez na refeição e data escolhidas.
+  const registrarRefeicaoSalva = async rs => {
+    setSalvando(true);
+    try {
+      for (const item of rs.itens || []) { const registro = { data, refeicao: ref.value, ...item }; await (salvar ? salvar(registro) : criarAlimento(registro)); }
+      toast({ title: t("refeicao_salva_adicionada").replace("{n}", String((rs.itens || []).length)) });
+      onSalvo?.(); onClose();
+    } catch { toast({ title: t("erro_salvar") }); } finally { setSalvando(false); }
+  };
+  const apagarRefeicaoSalva = async id => { try { await RefeicoesSalvas.delete(id); setSalvas(l => l.filter(x => x.id !== id)); } catch { toast({ title: t("erro_remover") }); } };
+
   const salvarPorcao = () => {
     if (!(Number(quantidade) > 0)) return;
     registrar({ alimento: base.nome, ...valores, quantidade: Number(quantidade), unidade, base });
@@ -132,8 +148,10 @@ export default function AdicionarAlimento({ refeicao, data, inicial, onClose, on
     setSalvando(true);
     if (novo.salvar) {
       const { calorias, proteinas, carboidratos, gorduras, fibra, acucar, gordura_saturada, colesterol, sodio, potassio } = valoresNovo;
-      criarAlimentoPersonalizado({ nome, calorias, proteinas, carboidratos, gorduras, fibra, acucar, gordura_saturada, colesterol, sodio, potassio, gramas_porcao: gramas })
-        .then(m => m && setMeus(l => [m, ...l])).catch(() => {});
+      try {
+        const m = await criarAlimentoPersonalizado({ nome, calorias, proteinas, carboidratos, gorduras, fibra, acucar, gordura_saturada, colesterol, sodio, potassio, gramas_porcao: gramas });
+        if (m) setMeus(l => [m, ...l]);
+      } catch { toast({ title: t("erro_salvar") }); }
     }
     if (novo.compartilhar) {
       const r = await compartilharAlimento({ nome: novo.nome, marca, codigoBarras: inicial?.codigoBarras, porcaoNome: novo.porcaoNome, gramasPorcao: gramas, valores: valoresNovo, lang }).catch(() => "erro");
@@ -204,19 +222,26 @@ export default function AdicionarAlimento({ refeicao, data, inicial, onClose, on
             <button onClick={() => { setNovo({ ...NOVO_VAZIO, nome: query.trim() }); setModo("novo"); }} className="flex items-center justify-center gap-2 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-semibold text-zinc-200"><Plus size={16} className="text-emerald-400" />{t("criar_alimento")}</button>
           </div>
           {consultaValida ? (<>
-            <div className="space-y-0.5">{resultados.map((r, i) => { const b = baseDoItem(r); return <Item key={`${r.fonte}-${i}-${r.nome}`} nome={r.nome} detalhe={resumoItem(t, b, fmt)} fonte={r.fonte} t={t} onClick={() => abrirPorcao(b)} />; })}</div>
+            <div className="space-y-0.5">{resultados.map((r, i) => { const b = baseDoItem(r); return <Item key={`${r.fonte}-${i}-${r.nome}`} nome={r.nome} detalhe={resumoItem(t, b, fmt)} fonte={r.fonte} t={t} onClick={() => abrirComUltima(b)} />; })}</div>
+            {!buscandoRede && temMais && <button onClick={carregarMais} className="w-full mt-2 py-2.5 rounded-xl border border-zinc-800 text-sm font-semibold text-emerald-400">{t("ver_mais_produtos")}</button>}
             {buscandoRede && <p className="flex items-center justify-center gap-2 text-xs text-zinc-500 py-3"><Loader2 size={14} className="animate-spin" />{t("buscando_produtos")}</p>}
             {!buscandoRede && resultados.length === 0 && <p className="text-sm text-zinc-500 text-center py-4">{t("diario_nenhum_resultado")}</p>}
             <p className="text-[10px] text-zinc-600 text-center mt-3 leading-snug">{t("fontes_dados")}</p>
           </>) : (<>
-            <div className="flex gap-1.5 mb-2">
-              {[["recentes", "recentes_titulo"], ["frequentes", "frequentes_titulo"], ["meus", "meus_alimentos"]].map(([id, k]) => (
-                <button key={id} onClick={() => setAba(id)} className={`px-3 py-1.5 rounded-full text-xs font-semibold ${aba === id ? "bg-emerald-500/15 text-emerald-300" : "bg-zinc-950 text-zinc-400"}`}>{t(k)}</button>
+            <div className="flex gap-1.5 mb-2 overflow-x-auto">
+              {[["recentes", "recentes_titulo"], ["frequentes", "frequentes_titulo"], ["meus", "meus_alimentos"], ["refeicoes", "refeicoes_salvas_tab"]].map(([id, k]) => (
+                <button key={id} onClick={() => setAba(id)} className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap flex-shrink-0 ${aba === id ? "bg-emerald-500/15 text-emerald-300" : "bg-zinc-950 text-zinc-400"}`}>{t(k)}</button>
               ))}
             </div>
             <div className="space-y-0.5 min-h-[8rem]">
               {aba === "recentes" && (recentes.length ? recentes.map(r => <Item key={r.id} nome={r.alimento} t={t} detalhe={`${r.calorias} kcal${r.quantidade && r.unidade ? ` · ${descreverPorcao(t, baseDoRegistro(r), r.unidade, r.quantidade, fmt)}` : ""}`} onClick={() => abrirPorcao(baseDoRegistro(r), r.unidade, r.quantidade)} />) : <p className="text-sm text-zinc-500 text-center py-6">{t("lista_vazia_recentes")}</p>)}
               {aba === "frequentes" && (frequentes.length ? frequentes.map(({ reg, vezes }) => <Item key={reg.id} nome={reg.alimento} t={t} detalhe={`${vezes}× · ${reg.calorias} kcal`} onClick={() => abrirPorcao(baseDoRegistro(reg), reg.unidade, reg.quantidade)} />) : <p className="text-sm text-zinc-500 text-center py-6">{t("lista_vazia_frequentes")}</p>)}
+              {aba === "refeicoes" && (salvas.length ? salvas.map(rs => (
+                <div key={rs.id} className="flex items-center gap-1">
+                  <div className="flex-1 min-w-0"><Item nome={rs.nome} t={t} detalhe={`${(rs.itens || []).length} ${t("itens_label")} · ${Math.round((rs.itens || []).reduce((s, i) => s + (Number(i.calorias) || 0), 0))} kcal`} onClick={() => !salvando && registrarRefeicaoSalva(rs)} /></div>
+                  <button onClick={() => apagarRefeicaoSalva(rs.id)} aria-label={t("remover_registro")} className="p-2 text-zinc-600 hover:text-red-400"><Trash2 size={16} /></button>
+                </div>
+              )) : <p className="text-sm text-zinc-500 text-center py-6">{t("refeicoes_salvas_vazio")}</p>)}
               {aba === "meus" && (meus.length ? meus.map(m => { const b = basePorPorcao(m, m.gramas_porcao); return <Item key={m.id} nome={m.nome} t={t} detalhe={resumoItem(t, b, fmt)} onClick={() => abrirPorcao(b)} />; }) : <p className="text-sm text-zinc-500 text-center py-6">{t("meus_alimentos_vazio")}</p>)}
             </div>
           </>)}

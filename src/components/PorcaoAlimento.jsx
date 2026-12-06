@@ -67,8 +67,8 @@ export function TabelaNutrientes({ valores, t, fmt }) {
   );
 }
 
-const CHAVE_FONTE = { IBGE: "fonte_ibge", USDA: "fonte_usda", comunidade: "fonte_comunidade", "Open Food Facts": "fonte_off", meus: "fonte_meus" };
-const COR_FONTE = { IBGE: "text-sky-300 bg-sky-500/10", USDA: "text-sky-300 bg-sky-500/10", comunidade: "text-amber-300 bg-amber-500/10", meus: "text-emerald-300 bg-emerald-500/10" };
+const CHAVE_FONTE = { IBGE: "fonte_ibge", TACO: "fonte_taco", USDA: "fonte_usda", comunidade: "fonte_comunidade", "Open Food Facts": "fonte_off", meus: "fonte_meus" };
+const COR_FONTE = { IBGE: "text-sky-300 bg-sky-500/10", TACO: "text-sky-300 bg-sky-500/10", USDA: "text-sky-300 bg-sky-500/10", comunidade: "text-amber-300 bg-amber-500/10", meus: "text-emerald-300 bg-emerald-500/10" };
 
 export function EtiquetaFonte({ fonte, t }) {
   if (!fonte || !CHAVE_FONTE[fonte]) return null;

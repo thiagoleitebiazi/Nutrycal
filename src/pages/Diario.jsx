@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Copy, CheckCircle2 } from "lucide-react";
+import { X, Copy, CheckCircle2, BookmarkPlus } from "lucide-react";
+import { RefeicoesSalvas } from "@/lib/entidade";
+import { itemDeRefeicaoSalva } from "@/lib/registros";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import PlusBanner from "@/components/PlusBanner";
 import AdicionarAlimento, { REFEICOES, refeicaoDoHorario } from "@/components/AdicionarAlimento";
@@ -25,6 +27,14 @@ export default function Diario() {
   const [showAddEx, setShowAddEx] = useState(false);
   const [exSelecionado, setExSelecionado] = useState(null); const [removendo, setRemovendo] = useState(false);
   const [copiando, setCopiando] = useState(null);
+  const [salvarRefeicao, setSalvarRefeicao] = useState(null); // { refeicao, itens, nome }
+  const confirmarSalvarRefeicao = async () => {
+    const nome = salvarRefeicao.nome.trim(); if (!nome) return;
+    try {
+      await RefeicoesSalvas.create({ nome, itens: salvarRefeicao.itens.map(itemDeRefeicaoSalva) });
+      toast({ title: t("refeicao_salva") }); setSalvarRefeicao(null);
+    } catch { toast({ title: t("erro_salvar") }); }
+  };
   const [concluir, setConcluir] = useState(false); const [ultimoPeso, setUltimoPeso] = useState(null);
   const [agua, setAgua] = useState(0); const [, setAguaNoBanco] = useState(false); const [aguaDia, setAguaDia] = useState(null); const aguaPendente = useRef(false); const aguaRef = useRef({ copos: 0, registro: null, noBanco: false }); const filaAgua = useRef(Promise.resolve()); const [showJejum, setShowJejum] = useState(true);
   const [nota, setNota] = useState(null); const [showNotas, setShowNotas] = useState(false); const [notaTexto, setNotaTexto] = useState(""); const [savingNota, setSavingNota] = useState(false);
@@ -158,6 +168,7 @@ export default function Diario() {
             ))}
             <div className="flex items-center gap-4 mt-1">
               <button onClick={() => setAdicionar({ refeicao })} className="text-emerald-500 text-sm font-semibold">{t("adicionar_alimento")}</button>
+              {items.length > 0 && <button onClick={() => setSalvarRefeicao({ refeicao, itens: items, nome: "" })} className="flex items-center gap-1 text-zinc-400 text-xs font-semibold"><BookmarkPlus size={13} />{t("salvar_refeicao")}</button>}
               {items.length === 0 && deOntem.length > 0 && <button onClick={() => copiar(deOntem, refeicao.value, refeicao.value)} disabled={copiando === refeicao.value} className="flex items-center gap-1 text-zinc-400 text-xs font-semibold disabled:opacity-50"><Copy size={13} />{t("copiar_de_ontem")}</button>}
             </div>
           </div>
@@ -186,6 +197,17 @@ export default function Diario() {
 
       {adicionar && <AdicionarAlimento refeicao={adicionar.refeicao} inicial={adicionar.inicial} data={today} onClose={() => setAdicionar(null)} onSalvo={loadDiario} />}
       {editando && <EditarRegistro registro={editando} onClose={() => setEditando(null)} onAlterado={loadDiario} />}
+      {salvarRefeicao && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-end" onClick={() => setSalvarRefeicao(null)}>
+          <div className="w-full max-w-sm mx-auto bg-zinc-900 rounded-t-3xl p-5" onClick={e => e.stopPropagation()}>
+            <h3 className="font-bold text-lg text-zinc-50 mb-1">{t("salvar_refeicao")}</h3>
+            <p className="text-xs text-zinc-500 mb-3">{t("salvar_refeicao_desc")}</p>
+            <p className="text-xs text-zinc-400 mb-3">{salvarRefeicao.itens.map(i => i.alimento).join(", ")}</p>
+            <input autoFocus maxLength={80} placeholder={t("salvar_refeicao_nome")} value={salvarRefeicao.nome} onChange={e => setSalvarRefeicao(s => ({ ...s, nome: e.target.value }))} className="bg-zinc-950 text-zinc-50 placeholder:text-zinc-500 w-full border border-zinc-800 rounded-xl px-4 py-3 outline-none focus:border-emerald-500 mb-3" />
+            <button onClick={confirmarSalvarRefeicao} disabled={!salvarRefeicao.nome.trim()} className="w-full bg-emerald-600 text-white font-bold py-3 rounded-full disabled:opacity-50">{t("salvar")}</button>
+          </div>
+        </div>
+      )}
       {showAddEx && <AdicionarExercicio data={today} pesoKg={profile?.peso_atual} onClose={() => setShowAddEx(false)} onSalvo={loadExercicios} />}
 
       {exSelecionado && (<div className="fixed inset-0 bg-black/50 z-50 flex items-end" onClick={() => setExSelecionado(null)}><div className="w-full max-w-sm mx-auto bg-zinc-900 rounded-t-3xl p-6" onClick={e => e.stopPropagation()}>

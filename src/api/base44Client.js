@@ -74,6 +74,7 @@ export const base44 = {
     FotoEvolucao: createEntityWrapper('fotos_evolucao'),
     Lembrete: createEntityWrapper('lembretes'),
     PlanoRefeicao: createEntityWrapper('plano_refeicoes'),
+    RefeicaoSalva: createEntityWrapper('refeicoes_salvas'),
     Publicacao: createEntityWrapper('feed_publicacoes'),
     Mensagem: createEntityWrapper('mensagens'),
   },

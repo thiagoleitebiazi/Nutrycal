@@ -37,3 +37,4 @@ export function entidade(tabela, remota) {
 export const Medidas = entidade("registro_medidas", base44.entities.RegistroMedida);
 export const Lembretes = entidade("lembretes", base44.entities.Lembrete);
 export const PlanoRefeicoes = entidade("plano_refeicoes", base44.entities.PlanoRefeicao);
+export const RefeicoesSalvas = entidade("refeicoes_salvas", base44.entities.RefeicaoSalva);

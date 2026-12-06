@@ -107,12 +107,30 @@ export default async function handler(req, res) {
   }
   const LANGS_SUPORTADOS = ["pt", "en", "es", "fr", "de"];
   const lang = LANGS_SUPORTADOS.includes(req.query.lang) ? req.query.lang : "pt";
-  try {
-    const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=30&langs=${lang}&fields=code,product_name,product_name_${lang},brands,nutriments,serving_quantity,serving_quantity_unit`;
-    const r = await fetch(url);
-    if (!r.ok) throw new Error("upstream error");
+  // Texto livre: tira a sintaxe de consulta (Lucene) para não virar filtro nem erro.
+  const termos = q.replace(/[:"'()[\]{}^~*?\\/!+&|<>=-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (termos.length < 2) { res.status(200).json({ produtos: [] }); return; }
+  const pagina = Math.min(5, Math.max(1, parseInt(req.query.pagina, 10) || 1));
+  // Produtos do país do idioma primeiro (o que a pessoa encontra no mercado), depois o resto.
+  const PAIS = { pt: "en:brazil", fr: "en:france", de: "en:germany" };
+  const campos = `code,product_name,product_name_${lang},brands,nutriments,serving_quantity,serving_quantity_unit`;
+  const buscar = async (consulta, tamanho) => {
+    const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(consulta)}&page_size=${tamanho}&page=${pagina}&langs=${lang}&fields=${campos}`;
+    const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`upstream ${r.status}`);
     const json = await r.json();
-    res.status(200).json({ produtos: json.hits || [] });
+    return { hits: json.hits || [], total: Number(json.count) || 0 };
+  };
+  try {
+    const [local, geral] = await Promise.all([
+      PAIS[lang] ? buscar(`${termos} countries:"${PAIS[lang]}"`, 30).catch(() => ({ hits: [], total: 0 })) : Promise.resolve({ hits: [], total: 0 }),
+      buscar(termos, PAIS[lang] ? 15 : 30),
+    ]);
+    const vistos = new Set();
+    const produtos = [...local.hits, ...geral.hits].filter(p => !vistos.has(p.code) && vistos.add(p.code));
+    const temMais = pagina < 5 && (local.total > pagina * 30 || geral.total > pagina * (PAIS[lang] ? 15 : 30));
+    res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
+    res.status(200).json({ produtos, temMais });
   } catch (err) {
     console.error("search-food error:", err.message);
     res.status(200).json({ produtos: [] });
